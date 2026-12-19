@@ -1,0 +1,8 @@
+NetHunter Distro
+A proot container for a pocket-sized lab.
+
+- Show host commands:  proot-distro --help
+- Refresh packages:   apt update
+- Prompt theme:        /etc/profile.d/00-nethunter-brand.sh
+
+This message comes from the NetHunter Distro image recipe.

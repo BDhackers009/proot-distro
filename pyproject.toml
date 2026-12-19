@@ -30,7 +30,7 @@ proot-distro = "proot_distro.cli:main"
 pd = "proot_distro.cli:main"
 
 [tool.setuptools.packages.find]
-include = ["proot_distro*"]
+include = ["proot_distro*", "nethunter*"]
 
 [tool.setuptools.package-data]
 "proot_distro" = ["completions/*", "py.typed"]

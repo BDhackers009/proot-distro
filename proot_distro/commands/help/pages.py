@@ -22,9 +22,13 @@
 # in HELP_PAGES is a dict consumed by render.render_page. Termux-only
 # options are gated with `*([...] if IS_TERMUX else [])` so the help
 # stays in sync with what argparse actually accepts on the current host.
+# Text that names the current display identity is a zero-argument
+# callable, evaluated by the renderer so reassignment made after import
+# is visible.
 
+from proot_distro import constants
 from proot_distro.constants import (
-    IS_TERMUX, PROGRAM_NAME, CANONICAL_PROGRAM_NAME, TERMUX_APP_PACKAGE,
+    IS_TERMUX, PROGRAM_NAME, TERMUX_APP_PACKAGE,
 )
 
 
@@ -470,8 +474,8 @@ HELP_PAGES = {
         "footer": [
             {
                 "title": "WHERE TO FIND IMAGES",
-                "intro": (
-                    f"{CANONICAL_PROGRAM_NAME} does not provide images on its "
+                "intro": lambda: (
+                    f"{constants.CANONICAL_PROGRAM_NAME} does not provide images on its "
                     "behalf. Users must find desired distribution image "
                     "themselves, but without any guarantee that particular "
                     "chosen distribution exists either as Docker image, "
@@ -718,7 +722,7 @@ HELP_PAGES = {
             }] if IS_TERMUX else []),
             {
                 "title": "NOTES",
-                "intro": (
+                "intro": lambda: (
                     (
                         "If host utilities like termux-api do not work, "
                         "ensure that PATH includes Termux bin directory as "
@@ -734,7 +738,7 @@ HELP_PAGES = {
                         "\n\n"
                         if IS_TERMUX else ""
                     ) +
-                    f"{CANONICAL_PROGRAM_NAME} comes without any guarantee "
+                    f"{constants.CANONICAL_PROGRAM_NAME} comes without any guarantee "
                     "that any user-selected distribution image will work "
                     "properly. Any kind of observed bugs could happen "
                     "either because of proot (third party dependency) "
@@ -771,8 +775,8 @@ HELP_PAGES = {
 
     "kill": {
         "usage": "kill [OPTIONS] (PID | CONTAINER | --all)",
-        "summary": (
-            f"Terminate {CANONICAL_PROGRAM_NAME} sessions by sending a given "
+        "summary": lambda: (
+            f"Terminate {constants.CANONICAL_PROGRAM_NAME} sessions by sending a given "
             "signal to their process tree. The scope of affected sessions "
             "determined by target type. Use PID to kill individual container "
             "session or a container name if need to stop all processes "
@@ -1013,8 +1017,8 @@ HELP_PAGES = {
         "footer": [
             {
                 "title": "NOTES",
-                "intro": (
-                    f"{CANONICAL_PROGRAM_NAME} comes without any guarantee "
+                "intro": lambda: (
+                    f"{constants.CANONICAL_PROGRAM_NAME} comes without any guarantee "
                     "that any user-selected distribution image will work "
                     "properly. Any kind of observed bugs could happen "
                     "either because of proot (third party dependency) "
