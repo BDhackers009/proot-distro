@@ -245,6 +245,14 @@ def main() -> None:
     Validates the runtime environment, parses arguments, and dispatches
     to the chosen command's handler.
     """
+    # Optional extension: apply the NetHunter display identity when present.
+    try:
+        from nethunter import theme
+    except ImportError:
+        theme = None
+    if theme is not None:
+        theme.apply()
+
     # The standalone utility has historically used this umask. Keep that
     # process policy at the CLI boundary: importing the programmatic API
     # must not alter the embedding application's umask.
@@ -342,6 +350,10 @@ def main() -> None:
     # the retry notices its helper emits — so it keeps the flag.
     if canonical not in ("list", "ps") and getattr(args, "quiet", False):
         set_quiet(True)
+
+    # Banner waits until quiet mode has been resolved from the arguments.
+    if theme is not None and not getattr(args, "quiet", False):
+        theme.print_banner()
 
     handler = _COMMAND_HANDLERS.get(canonical)
     if handler is None:
