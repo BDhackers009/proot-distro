@@ -154,7 +154,29 @@ our NetHunter image, and an identity that is clearly our own.
   prompt and MOTD. Our palette and container prompt/MOTD remain the
   distinct theme.
 
+## OCI-first delivery (owner decision)
+
+Measured on the owner's Termux device: a full no-cache image build takes
+388 seconds, while installing a local OCI tarball takes 26 seconds. The
+primary distribution path is therefore per-architecture OCI tarballs
+(about 242 MB each for `aarch64`, `arm`, `i686` and `x86_64`) built by
+`.github/workflows/build-oci.yml` on ubuntu runners with `proot`, `aria2`
+and `qemu-user-static`, then published to GitHub Releases with a
+`SHA256SUMS` index.
+
+On devices, `python -m nethunter.install_oci` downloads `SHA256SUMS` and
+the matching `nethunter-<arch>.oci.tar` from the repository's
+`releases/latest/download` URL with aria2c (falling back to the built-in
+downloader), verifies SHA-256 before publishing to its final path, and
+installs the image as `kali` with `proot-distro.py install <tarball>
+--name kali`. It needs about 1.2 GB free storage and no root; OCI manifest
+support keeps `login`, `reset` and `run` working. The on-device
+`fetch_kali` + `build` recipe remains for rebuilding from source.
+
 ## Open decisions (owner)
 
 - Image tag / registry and whether the built image is published or built
-  locally by users.
+  locally by users. Resolved for distribution: publish per-arch OCI
+  tarballs as GitHub release assets (`nethunter-<arch>.oci.tar` plus
+  `SHA256SUMS`); the local `nethunter:local` build recipe stays for
+  rebuilding.

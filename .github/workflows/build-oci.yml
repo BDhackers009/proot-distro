@@ -1,0 +1,114 @@
+name: Build NetHunter OCI images
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'oci-*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build OCI tarball (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            qemu: aarch64
+          - arch: arm
+            qemu: arm
+          - arch: i686
+            qemu: i386
+          - arch: x86_64
+            qemu: ''
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+
+      - name: Install build tools
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends proot aria2 qemu-user-static
+
+      - name: Fetch and verify NetHunter rootfs
+        run: |
+          set -Eeuo pipefail
+          python -m nethunter.fetch_kali --context images/nethunter/context --arch "${{ matrix.arch }}"
+
+      - name: Build OCI tarball
+        env:
+          ARCH: ${{ matrix.arch }}
+          QEMU: ${{ matrix.qemu }}
+        run: |
+          set -Eeuo pipefail
+          emulator=()
+          if [ -n "${QEMU}" ]; then
+            emulator=(--emulator "/usr/bin/qemu-${QEMU}-static")
+          fi
+          python proot-distro.py build -f images/nethunter/Dockerfile images/nethunter --tag "nethunter:${ARCH}" --architecture "${ARCH}" "${emulator[@]}" -o "nethunter-${ARCH}.oci.tar"
+
+      - name: Upload OCI tarball
+        uses: actions/upload-artifact@v7
+        with:
+          name: nethunter-${{ matrix.arch }}.oci.tar
+          path: nethunter-${{ matrix.arch }}.oci.tar
+          if-no-files-found: error
+
+  release:
+    name: Publish OCI release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download OCI tarballs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: nethunter-*.oci.tar
+          merge-multiple: true
+          path: dist
+
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          (
+            cd dist
+            sha256sum \
+              nethunter-aarch64.oci.tar \
+              nethunter-arm.oci.tar \
+              nethunter-i686.oci.tar \
+              nethunter-x86_64.oci.tar \
+              > SHA256SUMS
+            cat SHA256SUMS
+          )
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: "${{ github.ref_type == 'tag' && github.ref_name || format('oci-{0}', github.run_number) }}"
+          name: "${{ github.ref_type == 'tag' && github.ref_name || format('oci-{0}', github.run_number) }}"
+          generate_release_notes: true
+          files: |
+            dist/nethunter-aarch64.oci.tar
+            dist/nethunter-arm.oci.tar
+            dist/nethunter-i686.oci.tar
+            dist/nethunter-x86_64.oci.tar
+            dist/SHA256SUMS

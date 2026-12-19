@@ -1,19 +1,46 @@
 # NetHunter Distro image recipe
 
-Build the Kali-based NetHunter Distro image as a local OCI image and install
-it as the container named `kali`.
+Install the prebuilt Kali NetHunter OCI image on a device, or rebuild it
+from source with the recipe below.
+
+## Quick start (prebuilt OCI image)
+
+On Termux, no root required:
+
+```bash
+pkg install -y python proot git aria2
+git clone https://github.com/BDhackers009/proot-distro.git
+cd proot-distro
+python -m nethunter.install_oci
+proot-distro login kali
+```
+
+`python -m nethunter.install_oci` detects the device architecture, downloads
+the matching OCI tarball from the latest GitHub release, verifies its SHA-256
+against the release `SHA256SUMS` (with `aria2c` when available and the
+built-in downloader as fallback), and installs it as the container `kali`.
+Pass `--arch`, `--name` or `--base-url` to override the detected
+architecture, container name or release base URL.
+
+The OCI tarball is about 242 MB. Allow at least 1.2 GB of free storage for
+the download, extraction and installed container. The verified tarball is
+kept in the current directory as `nethunter-<arch>.oci.tar` and can be
+removed after installation.
+
+The on-device `fetch_kali` + `build` recipe below remains available for
+rebuilding the image from source.
 
 ## Requirements
 
 - Python 3.9 or newer, with this checkout on `sys.path` (or the package
   installed).
 - `proot` and the `proot-distro` command available on `PATH`.
-- `aria2c` is optional. When it is present `fetch_kali` uses it with
-  checksum verification; when it is missing or fails, the built-in
-  downloader is used and its bytes are still verified before the tarball
-  is accepted.
+- `aria2c` is optional. When it is present `fetch_kali` and
+  `install_oci` use it with checksum verification; when it is missing or
+  fails, the built-in downloader is used and its bytes are still verified
+  before the tarball is accepted.
 
-## Build and install
+## Build and install from source
 
 Run these commands from the repository root:
 
