@@ -56,7 +56,7 @@ jobs:
           if [ -n "${QEMU}" ]; then
             emulator=(--emulator "/usr/bin/qemu-${QEMU}")
           fi
-          python proot-distro.py build -f images/nethunter/Dockerfile images/nethunter --tag "nethunter:${ARCH}" --architecture "${ARCH}" "${emulator[@]}" -o "nethunter-${ARCH}.oci.tar"
+          python proot-distro.py build -f images/nethunter/Dockerfile images/nethunter --tag "nethunter:${ARCH}" --architecture "${ARCH}" "${emulator[@]}" -v -o "nethunter-${ARCH}.oci.tar"
 
       - name: Upload OCI tarball
         uses: actions/upload-artifact@v7
