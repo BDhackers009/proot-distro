@@ -30,6 +30,18 @@ without a valid pin the command resolves the digest from live `SHA256SUMS`.
 The build defaults to `TIMEZONE=UTC`; pass `--build-arg TIMEZONE=Area/City`
 to `proot-distro build` to change the container timezone.
 
+## Smoke test prerequisites
+
+The end-to-end smoke script at `tests/nethunter/smoke_vps.sh` builds and
+checks the image on a remote host over SSH. It connects through the `hermes`
+SSH alias using key-based authentication and stores no password. The remote
+host needs:
+
+- `aria2c` on `PATH`, so the smoke exercises the aria2 download path.
+- A `proot` binary that actually runs on the host kernel. Ubuntu's packaged
+  `5.1.0` segfaulted on the test kernel; a current `termux/proot` build was
+  required.
+
 ## Why an OCI image instead of a plain tarball
 
 The recipe is built with `proot-distro build` into an OCI image tagged
