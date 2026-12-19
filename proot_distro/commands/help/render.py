@@ -28,8 +28,9 @@ import os
 import shutil
 import textwrap
 
+from proot_distro import constants
 from proot_distro.constants import (
-    PROGRAM_NAME, CANONICAL_PROGRAM_NAME, PROGRAM_AUTHOR, program_version,
+    PROGRAM_NAME, PROGRAM_AUTHOR, program_version,
 )
 from proot_distro.message import C, msg
 
@@ -278,7 +279,7 @@ def footer(width: int) -> None:
     msg()
     msg(_hrule(width, _RULE_SINGLE, C["CYAN"]))
     paragraph(
-        f"{CANONICAL_PROGRAM_NAME} version '{program_version()}' by "
+        f"{constants.CANONICAL_PROGRAM_NAME} version '{program_version()}' by "
         f"{PROGRAM_AUTHOR}.",
         width, indent=0, color=C["ICYAN"],
     )
@@ -287,12 +288,19 @@ def footer(width: int) -> None:
 
 # ----- one-page renderer ---------------------------------------------------
 
+def _resolve(value):
+    """Return page text, calling lazy entries at render time."""
+    return value() if callable(value) else value
+
+
 def render_page(page: dict) -> None:
     """Render a per-command help page to stderr.
 
     *page* is one entry from HELP_PAGES: a dict that may carry
     ``usage``, ``aliases``, ``summary``, ``options``, ``examples`` and
-    a list of ``footer`` blocks (NOTES / HOST BINDINGS / ...).
+    a list of ``footer`` blocks (NOTES / HOST BINDINGS / ...). A
+    ``summary`` or ``intro`` may be a callable, evaluated here so it
+    sees constants changed after import.
     """
     width = term_width()
 
@@ -305,7 +313,7 @@ def render_page(page: dict) -> None:
 
     if page.get("summary"):
         section("DESCRIPTION")
-        paragraph(page["summary"], width)
+        paragraph(_resolve(page["summary"]), width)
 
     if page.get("options"):
         section("OPTIONS")
@@ -321,7 +329,7 @@ def render_page(page: dict) -> None:
             section(title)
         intro = block.get("intro")
         if intro:
-            paragraph(intro, width)
+            paragraph(_resolve(intro), width)
         bullets = block.get("bullets")
         if bullets:
             if intro:

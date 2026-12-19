@@ -5,6 +5,8 @@ import pytest
 
 from nethunter import theme
 from proot_distro import cli, constants, message
+from proot_distro.commands import help as help_mod
+from proot_distro.commands.help import pages, render
 
 
 class _FakeStderr:
@@ -59,6 +61,35 @@ def test_apply_remaps_enabled_colors_in_place_and_sets_name():
     for key in message._COLORS:
         if key not in theme.PALETTE:
             assert colors[key] == original_values[key]
+
+
+def test_apply_permutes_canonical_colors_in_place():
+    message.C = message._COLORS
+    original_colors = dict(message._COLORS)
+    theme.apply()
+    assert message.C is message._COLORS
+    for key, sequence in theme.PALETTE.items():
+        assert message._COLORS[key] == sequence
+        assert message._COLORS[key] != original_colors[key]
+    for key in message._COLORS:
+        if key not in theme.PALETTE:
+            assert message._COLORS[key] == original_colors[key]
+
+
+def test_help_rendering_uses_applied_display_name(monkeypatch, capsys):
+    original_name = constants.CANONICAL_PROGRAM_NAME
+    monkeypatch.setattr(render, "term_width", lambda: 92)
+    monkeypatch.setattr(help_mod, "term_width", lambda: 92)
+    theme.apply()
+    for page_name in ("kill", "install"):
+        render.render_page(pages.HELP_PAGES[page_name])
+        rendered = capsys.readouterr().err
+        assert theme.DISPLAY_NAME in rendered
+        assert original_name not in rendered
+    help_mod.command_help()
+    rendered = capsys.readouterr().err
+    assert theme.DISPLAY_NAME in rendered
+    assert f"{original_name} version" not in rendered
 
 
 def test_apply_leaves_disabled_colors_empty():
