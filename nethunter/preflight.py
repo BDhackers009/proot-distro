@@ -32,7 +32,10 @@ inspect_tarball() reports how many hard links, special files and setuid
 regular files an xz-compressed rootfs tarball contains. normalize_tarball()
 rewrites it as an uncompressed tar (so ADD needs no decompressor): hard
 links become regular files carrying the target's bytes, special members
-are skipped, and every kept member retains its original mode.
+are skipped, every kept member retains its original mode, and an optional
+number of leading path components can be stripped (Kali's archives wrap
+the rootfs in a directory such as `kali-arm64/`, which must not end up
+under `/`).
 """
 
 import copy
@@ -105,6 +108,34 @@ def _drop_pax_keys(info, *keys):
     info.pax_headers = pax_headers
 
 
+def _strip_member_name(name: str, count: int) -> str:
+    """Remove the first *count* path components from tar member *name*.
+
+    Leading `./` components and empty separators are ignored when counting
+    components. Returns an empty string when *name* has fewer components.
+    """
+    parts = name.split("/")
+    index = 0
+    removed = 0
+    while index < len(parts) and removed < count:
+        part = parts[index]
+        index += 1
+        if part in ("", "."):
+            continue
+        removed += 1
+    if removed < count:
+        return ""
+    return "/".join(part for part in parts[index:] if part not in ("", "."))
+
+
+def _rewritten_info(info, name):
+    """Return a copy of *info* with a new member *name* and no stale PAX path."""
+    renamed = copy.copy(info)
+    renamed.name = name
+    _drop_pax_keys(renamed, "path")
+    return renamed
+
+
 def _promote_hardlink(tf, member):
     """Return a regular-file TarInfo and source for hard-link *member*.
 
@@ -134,7 +165,8 @@ def _promote_hardlink(tf, member):
     return info, source
 
 
-def normalize_tarball(src: str, dst: str) -> str:
+def normalize_tarball(src: str, dst: str, *,
+                      strip_components: int = 0) -> str:
     """Rewrite rootfs tarball *src* as an uncompressed tar at *dst*.
 
     Directories, symlinks and regular files are copied with their original
@@ -145,10 +177,23 @@ def normalize_tarball(src: str, dst: str) -> str:
     header disagrees with them, so the output cannot be corrupted by a
     crafted extended header.
 
+    *strip_components* removes that many leading path components from each
+    member name, so a rootfs wrapped in a directory such as `kali-arm64/`
+    unpacks at `/`. Members that become empty, including the wrapper
+    directory itself, are skipped. A rewritten member drops any stale PAX
+    `path` header. Raises ValueError when *strip_components* is negative
+    or not an integer.
+
     The output is written to a temporary file beside *dst* and moved into
     place with os.replace only when complete, so a failure never leaves a
     partial tarball or removes an existing *dst*. Returns *dst*.
     """
+    if (
+        isinstance(strip_components, bool)
+        or not isinstance(strip_components, int)
+        or strip_components < 0
+    ):
+        raise ValueError("strip_components must be a non-negative integer")
     directory = os.path.dirname(dst) or os.curdir
     with tarfile.open(src, mode="r:xz") as source_tar:
         fd, temp = tempfile.mkstemp(dir=directory, suffix=".tmp")
@@ -157,8 +202,18 @@ def normalize_tarball(src: str, dst: str) -> str:
         try:
             with tarfile.open(temp, mode="w") as out:
                 for member in source_tar:
+                    output_name = None
+                    if strip_components:
+                        output_name = _strip_member_name(
+                            member.name, strip_components,
+                        )
+                        if not output_name:
+                            continue
                     if member.isdir() or member.issym():
                         info = copy.copy(member)
+                        if output_name is not None:
+                            info.name = output_name
+                            _drop_pax_keys(info, "path")
                         info.size = 0
                         _drop_pax_keys(info, "size")
                         out.addfile(info)
@@ -166,12 +221,19 @@ def normalize_tarball(src: str, dst: str) -> str:
                         source = source_tar.extractfile(member)
                         if source is None:
                             continue
+                        info = (
+                            _rewritten_info(member, output_name)
+                            if output_name is not None else member
+                        )
                         with source:
-                            out.addfile(member, source)
+                            out.addfile(info, source)
                     elif member.islnk():
                         info, source = _promote_hardlink(
                             source_tar, member
                         )
+                        if output_name is not None:
+                            info.name = output_name
+                            _drop_pax_keys(info, "path")
                         with source:
                             out.addfile(info, source)
                     else:

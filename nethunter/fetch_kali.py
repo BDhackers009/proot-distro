@@ -28,7 +28,9 @@ explicit pin or from Kali's SHA256SUMS index, downloads the rootfs with
 aria2c through download_verified(), falls back to upstream's urllib
 downloader when aria2c is unavailable or fails, verifies the fallback
 bytes against the same digest, and finally normalizes the archive into
-an uncompressed tar at context_dir/nethunter-rootfs.tar.xz.
+an uncompressed tar at context_dir/nethunter-rootfs.tar.xz with the
+single top-level wrapper directory (for example `kali-arm64/`) stripped
+so the build's ADD lands the rootfs at `/`.
 
 The fallback contract is strict: download_file() does not verify digests,
 so this module verifies its output itself before normalization. A wrong
@@ -105,8 +107,9 @@ def fetch_rootfs(
     the failed aria2 attempt, so this module does not emit a second one.
 
     The verified raw archive is normalized into
-    context_dir/nethunter-rootfs.tar.xz as an uncompressed tar. Returns
-    that path. Raises ValueError for an unsupported architecture,
+    context_dir/nethunter-rootfs.tar.xz as an uncompressed tar with the
+    rootfs wrapper directory stripped. Returns that path. Raises
+    ValueError for an unsupported architecture,
     ChecksumNotFound when SHA256SUMS has no entry for the tarball,
     ChecksumMismatch when the bytes do not match the expected digest, and
     propagates download or tar errors. Temporary files are removed on
@@ -154,7 +157,7 @@ def fetch_rootfs(
             fallback(tarball_url, raw_path)
             verify_sha256(raw_path, expected)
         destination = os.path.join(context_dir, ROOTFS_FILENAME)
-        return normalize_tarball(raw_path, destination)
+        return normalize_tarball(raw_path, destination, strip_components=1)
     finally:
         _unlink_quiet(raw_path)
 

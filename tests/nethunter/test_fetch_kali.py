@@ -31,15 +31,21 @@ ROOTFS_DATA = b"#!/bin/sh\necho nethunter\n"
 
 
 def _make_rootfs_payload():
+    # Kali's NetHunter tarballs wrap the rootfs in a top-level directory;
+    # the real aarch64 archive uses kali-arm64/.
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w:xz") as tf:
-        data_info = tarfile.TarInfo("usr/bin/nethunter-tool")
+        wrapper = tarfile.TarInfo("kali-arm64")
+        wrapper.type = tarfile.DIRTYPE
+        wrapper.mode = 0o755
+        tf.addfile(wrapper)
+        data_info = tarfile.TarInfo("kali-arm64/usr/bin/nethunter-tool")
         data_info.size = len(ROOTFS_DATA)
         data_info.mode = 0o755
         tf.addfile(data_info, io.BytesIO(ROOTFS_DATA))
-        link = tarfile.TarInfo("usr/bin/nethunter-tool-link")
+        link = tarfile.TarInfo("kali-arm64/usr/bin/nethunter-tool-link")
         link.type = tarfile.LNKTYPE
-        link.linkname = "usr/bin/nethunter-tool"
+        link.linkname = "kali-arm64/usr/bin/nethunter-tool"
         link.mode = 0o755
         tf.addfile(link)
     return buffer.getvalue()
@@ -59,6 +65,10 @@ def _sums_text(digest):
 def _assert_normalized(path):
     with tarfile.open(path, "r:") as tf:
         members = {member.name: member for member in tf.getmembers()}
+        assert not any(
+            name == "kali-arm64" or name.startswith("kali-arm64/")
+            for name in members
+        )
         link = members["usr/bin/nethunter-tool-link"]
         assert link.isreg()
         assert not link.islnk()

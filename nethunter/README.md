@@ -40,7 +40,9 @@ preserves the manifest and container lifecycle commands.
 
 `fetch_kali` downloads the rootfs, verifies its SHA-256 against Kali's
 `SHA256SUMS`, and normalizes the archive for extraction into
-`images/nethunter/context/`. The Dockerfile only uses a local `ADD` from
+`images/nethunter/context/`: the top-level directory in Kali's archive
+(for example `kali-arm64/`) is stripped so the tarball unpacks at `/`.
+The Dockerfile only uses a local `ADD` from
 that directory. It never uses a remote `ADD <url>`, because the build
 engine's remote `ADD` path has no checksum verification.
 

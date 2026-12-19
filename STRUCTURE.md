@@ -415,7 +415,7 @@ The suite (about 2000 tests) is offline and deterministic by default. See
 | Directory | Covers |
 | --- | --- |
 | `tests/unit/` | Pure functions: parsing, naming, digests, caches, quoting, locking, session registry. |
-| `tests/nethunter/` | NetHunter extensions: SHA256SUMS parsing, the verified aria2 rootfs downloader, rootfs fetch orchestration with fallback, pinned SHA reading and updater workflow assertions, rootfs tarball preflight/normalization, the display theme and the image recipe/docs assertions. |
+| `tests/nethunter/` | NetHunter extensions: SHA256SUMS parsing, the verified aria2 rootfs downloader, rootfs fetch orchestration with fallback, pinned SHA reading and updater workflow assertions, rootfs tarball preflight/normalization with wrapper-directory stripping, the display theme and the image recipe/docs assertions, plus `smoke_vps.sh` for the end-to-end VPS smoke run. |
 | `tests/integration/` | Whole `command_*` pipelines and public-API concurrency, cancellation, and interruption flows in sandboxed runtime trees. |
 | `tests/security/` | Exploit attempts for each closed hole: traversal, symlink and hardlink escapes, TOCTOU swaps, cache poisoning, forged records. |
 | `tests/live/` | Opt-in (`RUN_LIVE_TESTS=1`): real registry pulls and real proot. |
