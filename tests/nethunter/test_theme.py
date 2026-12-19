@@ -81,7 +81,7 @@ def test_help_rendering_uses_applied_display_name(monkeypatch, capsys):
     monkeypatch.setattr(render, "term_width", lambda: 92)
     monkeypatch.setattr(help_mod, "term_width", lambda: 92)
     theme.apply()
-    for page_name in ("kill", "install"):
+    for page_name in ("kill", "install", "login", "run"):
         render.render_page(pages.HELP_PAGES[page_name])
         rendered = capsys.readouterr().err
         assert theme.DISPLAY_NAME in rendered
@@ -90,6 +90,10 @@ def test_help_rendering_uses_applied_display_name(monkeypatch, capsys):
     rendered = capsys.readouterr().err
     assert theme.DISPLAY_NAME in rendered
     assert f"{original_name} version" not in rendered
+    assert f"{theme.DISPLAY_NAME} is a wrapper utility" in rendered
+    assert f"{original_name} is a wrapper utility" not in rendered
+    assert f"If you enjoy using {theme.DISPLAY_NAME}," in rendered
+    assert f"If you enjoy using {original_name}," not in rendered
 
 
 def test_apply_leaves_disabled_colors_empty():

@@ -23,6 +23,7 @@
 # and exposes HELP_COMMANDS so cli.py can dispatch a one-page render
 # for a single command.
 
+from proot_distro import constants
 from proot_distro.constants import PROGRAM_NAME, RUNTIME_DIR
 from proot_distro.message import C, msg
 from proot_distro.commands.help.pages import HELP_PAGES, TOP_COMMANDS
@@ -72,11 +73,11 @@ def command_help(args=None) -> None:
 
     section("DESCRIPTION")
     paragraph(
-        "PRoot-Distro is a wrapper utility for proot user-space "
-        "emulator of chroot, mount --bind and binfmt_misc. This "
-        "utility provides a convenient way for working with Linux "
-        "containers, leveraging support of Docker registries to "
-        "provide distributions of any kind.",
+        f"{constants.CANONICAL_PROGRAM_NAME} is a wrapper utility for "
+        "proot user-space emulator of chroot, mount --bind and "
+        "binfmt_misc. This utility provides a convenient way for "
+        "working with Linux containers, leveraging support of Docker "
+        "registries to provide distributions of any kind.",
         width,
     )
 
@@ -172,9 +173,9 @@ def command_help(args=None) -> None:
 
     section("DONATE")
     paragraph(
-        "If you enjoy using PRoot-Distro, please consider supporting "
-        "it. Your support keeps the project alive and helps to "
-        "deliver new features and bug fixes.",
+        f"If you enjoy using {constants.CANONICAL_PROGRAM_NAME}, please "
+        "consider supporting it. Your support keeps the project alive "
+        "and helps to deliver new features and bug fixes.",
         width,
     )
     msg()
