@@ -18,7 +18,8 @@ samples/                 Python API example scripts, one file each
 proot_distro/            The package (see below)
   completions/           bash / zsh / fish completion scripts
 nethunter/               NetHunter extensions: SHA256SUMS parsing, the
-                         verified aria2 downloader and tarball preflight
+                         verified aria2 downloader, rootfs fetch
+                         orchestration and tarball preflight
 tests/                   unit/, nethunter/, integration/, security/,
                          compatibility/, packaging/, live/ (see Tests)
 .github/workflows/       tests.yml (CI), publish.yml (PyPI on `v*` tags)
@@ -408,7 +409,7 @@ The suite (about 2000 tests) is offline and deterministic by default. See
 | Directory | Covers |
 | --- | --- |
 | `tests/unit/` | Pure functions: parsing, naming, digests, caches, quoting, locking, session registry. |
-| `tests/nethunter/` | NetHunter extensions: SHA256SUMS parsing, the verified aria2 rootfs downloader and rootfs tarball preflight/normalization. |
+| `tests/nethunter/` | NetHunter extensions: SHA256SUMS parsing, the verified aria2 rootfs downloader, rootfs fetch orchestration with fallback, and rootfs tarball preflight/normalization. |
 | `tests/integration/` | Whole `command_*` pipelines and public-API concurrency, cancellation, and interruption flows in sandboxed runtime trees. |
 | `tests/security/` | Exploit attempts for each closed hole: traversal, symlink and hardlink escapes, TOCTOU swaps, cache poisoning, forged records. |
 | `tests/live/` | Opt-in (`RUN_LIVE_TESTS=1`): real registry pulls and real proot. |
