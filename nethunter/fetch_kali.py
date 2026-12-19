@@ -36,6 +36,11 @@ digest or a missing SHA256SUMS entry raises ChecksumMismatch or
 ChecksumNotFound and never publishes a final file. All downloads land in
 mkstemp files inside the context directory and are removed on every
 failure path.
+
+The CLI accepts --pinned to read the committed pin for the requested
+architecture from nethunter/pinned-sha.json. When that file is missing,
+unreadable, or has no valid entry for the architecture, the command
+falls back to the live SHA256SUMS lookup.
 """
 
 import argparse
@@ -54,6 +59,7 @@ from nethunter.fastdownload import (
     download_verified,
     verify_sha256,
 )
+from nethunter.pinned_sha import read_pinned_sha
 from nethunter.preflight import normalize_tarball
 from nethunter.sums import ARCH_FILES, expected_sha256
 
@@ -62,6 +68,7 @@ __all__ = ("fetch_rootfs",)
 DEFAULT_SUMS_URL = (
     "https://kali.download/nethunter-images/current/rootfs/SHA256SUMS"
 )
+PINNED_SHA_PATH = "nethunter/pinned-sha.json"
 ROOTFS_FILENAME = "nethunter-rootfs.tar.xz"
 
 
@@ -170,6 +177,14 @@ def _build_parser() -> argparse.ArgumentParser:
         default=platform.machine(),
         help="target architecture (default: platform.machine())",
     )
+    parser.add_argument(
+        "--pinned",
+        action="store_true",
+        help=(
+            "use the SHA-256 pinned in nethunter/pinned-sha.json when "
+            "present, otherwise resolve it from live SHA256SUMS"
+        ),
+    )
     return parser
 
 
@@ -177,7 +192,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     """Run the fetch-kali command line interface."""
     args = _build_parser().parse_args(argv)
     try:
-        output = fetch_rootfs(args.context, args.arch)
+        if args.pinned:
+            pinned_sha = read_pinned_sha(PINNED_SHA_PATH, args.arch)
+            output = fetch_rootfs(
+                args.context, args.arch, pinned_sha=pinned_sha,
+            )
+        else:
+            output = fetch_rootfs(args.context, args.arch)
     except KeyboardInterrupt:
         message.crit_error("Aborted by user.")
         return 130

@@ -1,0 +1,95 @@
+name: Update pinned NetHunter rootfs SHA-256
+
+on:
+  schedule:
+    # Daily check for a newly published NetHunter rootfs.
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update-pinned-sha:
+    name: Update nethunter/pinned-sha.json
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Resolve and validate SHA256SUMS
+        shell: bash
+        env:
+          SUMS_URL: https://kali.download/nethunter-images/current/rootfs/SHA256SUMS
+        run: |
+          set -Eeuo pipefail
+
+          sums="${RUNNER_TEMP}/SHA256SUMS"
+          curl -fsSL --proto '=https' --tlsv1.2 \
+            --retry 3 --retry-delay 5 "$SUMS_URL" -o "$sums"
+
+          extract_hash() {
+            local filename="$1"
+            awk -v filename="$filename" '
+              $2 == filename || $2 == "*" filename { print $1; exit }
+            ' "$sums"
+          }
+
+          # aarch64 -> kali-nethunter-rootfs-nano-arm64.tar.xz
+          aarch64="$(extract_hash kali-nethunter-rootfs-nano-arm64.tar.xz)"
+          if [[ ! "${aarch64}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Missing or malformed SHA-256 for kali-nethunter-rootfs-nano-arm64.tar.xz" >&2
+            exit 1
+          fi
+
+          # arm -> kali-nethunter-rootfs-nano-armhf.tar.xz
+          arm="$(extract_hash kali-nethunter-rootfs-nano-armhf.tar.xz)"
+          if [[ ! "${arm}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Missing or malformed SHA-256 for kali-nethunter-rootfs-nano-armhf.tar.xz" >&2
+            exit 1
+          fi
+
+          # x86_64 -> kali-nethunter-rootfs-minimal-amd64.tar.xz
+          x86_64="$(extract_hash kali-nethunter-rootfs-minimal-amd64.tar.xz)"
+          if [[ ! "${x86_64}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Missing or malformed SHA-256 for kali-nethunter-rootfs-minimal-amd64.tar.xz" >&2
+            exit 1
+          fi
+
+          # i686 -> kali-nethunter-rootfs-minimal-i386.tar.xz
+          i686="$(extract_hash kali-nethunter-rootfs-minimal-i386.tar.xz)"
+          if [[ ! "${i686}" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::Missing or malformed SHA-256 for kali-nethunter-rootfs-minimal-i386.tar.xz" >&2
+            exit 1
+          fi
+
+          tmp="$(mktemp nethunter/.pinned-sha.json.XXXXXX)"
+          trap 'rm -f "$tmp"' EXIT
+          cat > "$tmp" <<EOF
+          {
+            "aarch64": "${aarch64}",
+            "arm": "${arm}",
+            "x86_64": "${x86_64}",
+            "i686": "${i686}"
+          }
+          EOF
+          mv "$tmp" nethunter/pinned-sha.json
+          trap - EXIT
+
+      - name: Open pull request when pins change
+        uses: peter-evans/create-pull-request@v6
+        with:
+          base: master
+          branch: update-nethunter-sha
+          delete-branch: true
+          title: "chore: update pinned NetHunter rootfs SHA-256"
+          commit-message: >-
+            chore: update pinned NetHunter rootfs SHA-256 from Kali
+            SHA256SUMS
+          body: |
+            Refresh `nethunter/pinned-sha.json` from
+            https://kali.download/nethunter-images/current/rootfs/SHA256SUMS.

@@ -19,14 +19,16 @@ proot_distro/            The package (see below)
   completions/           bash / zsh / fish completion scripts
 nethunter/               NetHunter extensions: SHA256SUMS parsing, the
                          verified aria2 downloader, rootfs fetch
-                         orchestration, tarball preflight, display theme
-                         and the image build/install guide (README.md)
+                         orchestration, pinned SHA reader and pins
+                         (pinned-sha.json), tarball preflight, display
+                         theme and the image build/install guide (README.md)
 images/nethunter/        OCI image recipe: Dockerfile consuming the local
                          fetched rootfs, plus the original container
                          prompt and MOTD theme files (theme/)
 tests/                   unit/, nethunter/, integration/, security/,
                          compatibility/, packaging/, live/ (see Tests)
-.github/workflows/       tests.yml (CI), publish.yml (PyPI on `v*` tags)
+.github/workflows/       tests.yml (CI), publish.yml (PyPI on `v*` tags),
+                         update-nethunter-sha.yml (daily pin refresh PR)
 ```
 
 ## Package layout
@@ -413,7 +415,7 @@ The suite (about 2000 tests) is offline and deterministic by default. See
 | Directory | Covers |
 | --- | --- |
 | `tests/unit/` | Pure functions: parsing, naming, digests, caches, quoting, locking, session registry. |
-| `tests/nethunter/` | NetHunter extensions: SHA256SUMS parsing, the verified aria2 rootfs downloader, rootfs fetch orchestration with fallback, rootfs tarball preflight/normalization, the display theme and the image recipe/docs assertions. |
+| `tests/nethunter/` | NetHunter extensions: SHA256SUMS parsing, the verified aria2 rootfs downloader, rootfs fetch orchestration with fallback, pinned SHA reading and updater workflow assertions, rootfs tarball preflight/normalization, the display theme and the image recipe/docs assertions. |
 | `tests/integration/` | Whole `command_*` pipelines and public-API concurrency, cancellation, and interruption flows in sandboxed runtime trees. |
 | `tests/security/` | Exploit attempts for each closed hole: traversal, symlink and hardlink escapes, TOCTOU swaps, cache poisoning, forged records. |
 | `tests/live/` | Opt-in (`RUN_LIVE_TESTS=1`): real registry pulls and real proot. |

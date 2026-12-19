@@ -24,9 +24,11 @@ proot-distro login kali
 ```
 
 `--arch` selects the rootfs for the device: `aarch64` (the command above),
-`arm`, `x86_64` or `i686`. The build defaults to `TIMEZONE=UTC`; pass
-`--build-arg TIMEZONE=Area/City` to `proot-distro build` to change the
-container timezone.
+`arm`, `x86_64` or `i686`. Pass `--pinned` to verify against the digest in
+`nethunter/pinned-sha.json` when one is pinned for that architecture;
+without a valid pin the command resolves the digest from live `SHA256SUMS`.
+The build defaults to `TIMEZONE=UTC`; pass `--build-arg TIMEZONE=Area/City`
+to `proot-distro build` to change the container timezone.
 
 ## Why an OCI image instead of a plain tarball
 
