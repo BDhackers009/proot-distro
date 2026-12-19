@@ -97,6 +97,14 @@ def inspect_tarball(path: str) -> TarReport:
     )
 
 
+def _drop_pax_keys(info, *keys):
+    """Remove stale PAX overrides from *info* after rewriting its header."""
+    pax_headers = dict(info.pax_headers)
+    for key in keys:
+        pax_headers.pop(key, None)
+    info.pax_headers = pax_headers
+
+
 def _promote_hardlink(tf, member):
     """Return a regular-file TarInfo and source for hard-link *member*.
 
@@ -122,9 +130,7 @@ def _promote_hardlink(tf, member):
     info.type = tarfile.REGTYPE
     info.linkname = ""
     info.size = size
-    pax_headers = dict(info.pax_headers)
-    pax_headers.pop("linkpath", None)
-    info.pax_headers = pax_headers
+    _drop_pax_keys(info, "linkpath", "size")
     return info, source
 
 
@@ -134,7 +140,10 @@ def normalize_tarball(src: str, dst: str) -> str:
     Directories, symlinks and regular files are copied with their original
     mode. Hard links are written as regular files containing the target's
     bytes with the link's original mode, since ADD's extractor has no
-    hard-link branch. Device, FIFO and socket members are skipped.
+    hard-link branch. Device, FIFO and socket members are skipped. Stale
+    PAX `size` or `linkpath` overrides are dropped wherever the rewritten
+    header disagrees with them, so the output cannot be corrupted by a
+    crafted extended header.
 
     The output is written to a temporary file beside *dst* and moved into
     place with os.replace only when complete, so a failure never leaves a
@@ -149,7 +158,10 @@ def normalize_tarball(src: str, dst: str) -> str:
             with tarfile.open(temp, mode="w") as out:
                 for member in source_tar:
                     if member.isdir() or member.issym():
-                        out.addfile(member)
+                        info = copy.copy(member)
+                        info.size = 0
+                        _drop_pax_keys(info, "size")
+                        out.addfile(info)
                     elif member.isreg():
                         source = source_tar.extractfile(member)
                         if source is None:

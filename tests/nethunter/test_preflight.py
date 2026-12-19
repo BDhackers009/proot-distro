@@ -122,6 +122,58 @@ def test_inspect_and_normalize_skip_devices_fifo_and_socket(tmp_path):
         assert [member.name for member in tf.getmembers()] == ["keep"]
 
 
+def test_normalize_drops_stale_pax_size_from_promoted_hardlink(tmp_path):
+    src = tmp_path / "pax-size.tar.xz"
+    with tarfile.open(str(src), "w:xz") as tf:
+        _add_bytes(tf, "usr/suid-tool", PAYLOAD, 0o4755)
+        link = tarfile.TarInfo("usr/suid-tool-link")
+        link.type = tarfile.LNKTYPE
+        link.linkname = "usr/suid-tool"
+        link.mode = 0o4755
+        link.pax_headers = {"size": "4096"}
+        tf.addfile(link)
+
+    dst = tmp_path / "normalized.tar"
+    assert normalize_tarball(str(src), str(dst)) == str(dst)
+
+    with tarfile.open(str(dst), "r:") as tf:
+        link = tf.getmember("usr/suid-tool-link")
+        assert link.isreg()
+        assert link.size == len(PAYLOAD)
+        assert "size" not in link.pax_headers
+        assert tf.extractfile(link).read() == PAYLOAD
+
+
+def test_normalize_drops_stale_pax_size_from_directory_and_symlink(tmp_path):
+    src = tmp_path / "pax-size-links.tar.xz"
+    with tarfile.open(str(src), "w:xz") as tf:
+        directory = tarfile.TarInfo("usr")
+        directory.type = tarfile.DIRTYPE
+        directory.mode = 0o755
+        directory.pax_headers = {"size": "4096"}
+        tf.addfile(directory)
+        symlink = tarfile.TarInfo("usr/link")
+        symlink.type = tarfile.SYMTYPE
+        symlink.linkname = "target"
+        symlink.mode = 0o777
+        symlink.pax_headers = {"size": "4096"}
+        tf.addfile(symlink)
+
+    dst = tmp_path / "normalized.tar"
+    assert normalize_tarball(str(src), str(dst)) == str(dst)
+
+    with tarfile.open(str(dst), "r:") as tf:
+        directory = tf.getmember("usr")
+        assert directory.isdir()
+        assert directory.size == 0
+        assert "size" not in directory.pax_headers
+        symlink = tf.getmember("usr/link")
+        assert symlink.issym()
+        assert symlink.linkname == "target"
+        assert symlink.size == 0
+        assert "size" not in symlink.pax_headers
+
+
 def test_normalize_failure_keeps_existing_dst_and_removes_temp(tmp_path):
     src = tmp_path / "dangling.tar.xz"
     with tarfile.open(str(src), "w:xz") as tf:
