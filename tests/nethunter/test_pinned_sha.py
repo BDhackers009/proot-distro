@@ -115,13 +115,30 @@ def test_workflow_validates_each_arch_hash_before_writing():
 
     assert "awk" in text
     assert text.count("[0-9a-f]{64}") >= len(ARCH_FILES)
+    guard_ends = []
     for filename in ARCH_FILES.values():
         assert filename in text
-        assert re.search(
+        match = re.search(
             re.escape(filename) + r".{0,400}\[0-9a-f\]\{64\}",
             text,
             re.DOTALL,
         )
+        assert match, filename
+        check_end = match.end()
+        line_start = text.rfind("\n", 0, check_end) + 1
+        closing = re.search(r"\bfi\b", text[check_end:])
+        assert closing, filename
+        guard = text[line_start:check_end + closing.end()]
+        assert re.search(r"\bexit\s+1\b", guard), (
+            f"hash check for {filename} must exit 1"
+        )
+        guard_ends.append(check_end + closing.end())
+
+    write = re.search(r"\bmktemp\b.{0,400}?\bmv\b", text, re.DOTALL)
+    assert write, "workflow must write pins via mktemp then mv"
+    assert all(end < write.start() for end in guard_ends), (
+        "mktemp/mv write block must appear only after all four hash guards"
+    )
 
 
 def test_workflow_opens_pull_request_against_master():
