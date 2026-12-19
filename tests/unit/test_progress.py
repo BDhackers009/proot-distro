@@ -78,3 +78,48 @@ def test_structured_progress_capture_works_without_tty(capsys):
         ("Copying", 3, 10, "files", "copy", "box:/tmp"),
     ]
     assert capsys.readouterr() == ("", "")
+
+
+def test_clear_container_draws_one_summary_bar_after_removal(
+        tmp_path, monkeypatch):
+    import os
+
+    from proot_distro import container_staging
+    from proot_distro.container_staging import Replacement
+
+    (tmp_path / "box").mkdir()
+    containers_fd = os.open(str(tmp_path), os.O_RDONLY)
+    monkeypatch.setattr(
+        container_staging.statedir, "open_state_dir",
+        lambda *_a, **_kw: containers_fd,
+    )
+
+    draws = []
+    clears = []
+
+    def fake_draw(done, total, **kwargs):
+        draws.append((done, total, kwargs))
+
+    def fake_clear():
+        clears.append(True)
+
+    def fake_remove_left(aside, what, context, *, phase, resource,
+                         interrupted=False, on_remove=None):
+        assert on_remove is not None
+        for index in range(500):
+            on_remove(f"entry-{index}")
+            assert draws == []
+
+    monkeypatch.setattr(container_staging, "draw_count_bar", fake_draw)
+    monkeypatch.setattr(container_staging, "clear_bar", fake_clear)
+    monkeypatch.setattr(container_staging, "remove_left", fake_remove_left)
+
+    container_staging.clear_container(
+        "box", Replacement(), None, phase="reset", resource="box",
+    )
+
+    assert draws == [(
+        500, 500,
+        {"label": "Removing old rootfs", "phase": "reset", "resource": "box"},
+    )]
+    assert clears == [True, True]

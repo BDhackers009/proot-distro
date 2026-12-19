@@ -21,7 +21,7 @@ WORKFLOW_PATH = (
 PINNED_JSON_PATH = REPO_ROOT / "nethunter" / "pinned-sha.json"
 SUMS_URL = "https://kali.download/nethunter-images/current/rootfs/SHA256SUMS"
 SAMPLE_SHA = (
-    "4fe2db857e2b3a7924e7e53059813c475fa461e0747de313f87272a049a08484"
+    "96aeced81a857a987715a14417af05c2934e3e19052d6151c398a1c215448b60"
 )
 
 
@@ -60,7 +60,7 @@ def test_read_pinned_sha_unknown_arch_returns_none(tmp_path):
         "g" * 64,
         " " + SAMPLE_SHA,
         SAMPLE_SHA + "\n",
-        SAMPLE_SHA.upper().replace("4FE2", "g" * 4),
+        SAMPLE_SHA.upper().replace("96AE", "g" * 4),
         123,
         None,
         [SAMPLE_SHA],

@@ -39,7 +39,7 @@ __all__ = (
 # Architecture names as reported by platform.machine() and used by the
 # NetHunter rootfs filenames.
 ARCH_FILES = {
-    "aarch64": "kali-nethunter-rootfs-nano-arm64.tar.xz",
+    "aarch64": "kali-nethunter-rootfs-minimal-arm64.tar.xz",
     "arm": "kali-nethunter-rootfs-nano-armhf.tar.xz",
     "x86_64": "kali-nethunter-rootfs-minimal-amd64.tar.xz",
     "i686": "kali-nethunter-rootfs-minimal-i386.tar.xz",

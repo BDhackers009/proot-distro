@@ -332,13 +332,13 @@ def clear_container(name: str, replacement: Replacement, context, *,
     def counted(_rel) -> None:
         nonlocal count
         count += 1
-        draw_count_bar(count, count, label="Removing old rootfs",
-                       phase=phase, resource=resource)
 
     try:
         remove_left(aside, "the old container", context, phase=phase,
                     resource=resource, interrupted=stopped is not None,
                     on_remove=counted)
+        draw_count_bar(count, count, label="Removing old rootfs",
+                       phase=phase, resource=resource)
     finally:
         clear_bar()
     if stopped is not None:

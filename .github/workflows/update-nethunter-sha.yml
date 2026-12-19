@@ -39,10 +39,10 @@ jobs:
             ' "$sums"
           }
 
-          # aarch64 -> kali-nethunter-rootfs-nano-arm64.tar.xz
-          aarch64="$(extract_hash kali-nethunter-rootfs-nano-arm64.tar.xz)"
+          # aarch64 -> kali-nethunter-rootfs-minimal-arm64.tar.xz
+          aarch64="$(extract_hash kali-nethunter-rootfs-minimal-arm64.tar.xz)"
           if [[ ! "${aarch64}" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::Missing or malformed SHA-256 for kali-nethunter-rootfs-nano-arm64.tar.xz" >&2
+            echo "::error::Missing or malformed SHA-256 for kali-nethunter-rootfs-minimal-arm64.tar.xz" >&2
             exit 1
           fi
 

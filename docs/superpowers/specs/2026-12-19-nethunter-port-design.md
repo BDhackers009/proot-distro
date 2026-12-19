@@ -44,7 +44,7 @@ our NetHunter image, and an identity that is clearly our own.
   automatic extraction, `RUN` through proot, `--tag`, `-o` OCI tarball
   and `--install-as NAME`.
 - Kali SHA source: `https://kali.download/nethunter-images/current/rootfs/SHA256SUMS`;
-  per-arch tarballs: `kali-nethunter-rootfs-nano-arm64.tar.xz` (aarch64),
+  per-arch tarballs: `kali-nethunter-rootfs-minimal-arm64.tar.xz` (aarch64),
   `kali-nethunter-rootfs-nano-armhf.tar.xz` (arm),
   `kali-nethunter-rootfs-minimal-amd64.tar.xz` (x86_64),
   `kali-nethunter-rootfs-minimal-i386.tar.xz` (i686).

@@ -15,7 +15,7 @@
 - Python floor 3.9; no third-party runtime dependency. aria2c is optional and detected at run time.
 - Display-only identity: never change `PROGRAM_NAME`, `pyproject.toml` scripts, completions, cache/runtime paths or guest env (`PD_IMAGE`, `PD_CONTAINER`, `container=proot-distro`).
 - No official NetHunter or Termux logos, art, slogans or command branding; original banner, palette, prompt and MOTD.
-- Use values from the spec verbatim: `-x6 -s6 -k1M --no-conf --console-log-level=warn`; SHA source `https://kali.download/nethunter-images/current/rootfs/SHA256SUMS`; file names `kali-nethunter-rootfs-nano-arm64.tar.xz` (aarch64), `kali-nethunter-rootfs-nano-armhf.tar.xz` (arm), `kali-nethunter-rootfs-minimal-amd64.tar.xz` (x86_64), `kali-nethunter-rootfs-minimal-i386.tar.xz` (i686).
+- Use values from the spec verbatim: `-x6 -s6 -k1M --no-conf --console-log-level=warn`; SHA source `https://kali.download/nethunter-images/current/rootfs/SHA256SUMS`; file names `kali-nethunter-rootfs-minimal-arm64.tar.xz` (aarch64), `kali-nethunter-rootfs-nano-armhf.tar.xz` (arm), `kali-nethunter-rootfs-minimal-amd64.tar.xz` (x86_64), `kali-nethunter-rootfs-minimal-i386.tar.xz` (i686).
 - Follow `AGENTS.md` in the fork: tests for every change, no raw tracebacks, no path escapes, commit only after tests pass, commit header `scope: brief description` plus body and `Co-Authored-By`. Push only if asked.
 - Keep upstream's GPL-3 notices and attribution; the fork is a derivative work.
 - Owner decided the project and CLI display name stays `PRoot-Distro`; `NetHunter Distro` is only the container-side theme name. The custom palette and container prompt/MOTD remain the distinct theme; `nethunter:local` is the local image tag; never copy official art.
