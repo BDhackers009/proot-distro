@@ -112,7 +112,11 @@ def test_apply_leaves_disabled_colors_empty():
 def test_banner_is_original_and_contains_display_name():
     assert theme.DISPLAY_NAME in theme.BANNER
     assert "[ PRoot-Distro ]" in theme.BANNER
-    assert "proot containers for a pocket-sized lab" in theme.BANNER
+    assert "Kali" in theme.BANNER
+    assert (
+        "Kali tools in a proot container for a pocket-sized lab"
+        in theme.BANNER
+    )
     assert theme.CONTAINER_NAME not in theme.BANNER
     assert "\x1b" not in theme.BANNER
     lowered = theme.BANNER.lower()
@@ -123,11 +127,14 @@ def test_banner_is_original_and_contains_display_name():
         "termux",
         "hack the planet",
         "dragon",
+        "offsec",
     ):
         assert marker not in lowered
 
 
 def test_print_banner_silent_when_quiet(monkeypatch):
+    message.C = dict(message._COLORS)
+    theme.apply()
     message.set_quiet(True)
     fake = _FakeStderr(isatty=True)
     monkeypatch.setattr(theme.sys, "stderr", fake)
@@ -143,12 +150,32 @@ def test_print_banner_silent_when_stderr_not_a_tty(monkeypatch):
     assert fake.written == ""
 
 
-def test_print_banner_writes_banner_on_interactive_stderr(monkeypatch):
+def test_print_banner_writes_plain_banner_when_colors_disabled(monkeypatch):
+    message.C = dict(message._EMPTY)
+    theme.apply()
     message.set_quiet(False)
     fake = _FakeStderr(isatty=True)
     monkeypatch.setattr(theme.sys, "stderr", fake)
     theme.print_banner()
     assert fake.written == theme.BANNER + "\n"
+    assert "\x1b" not in fake.written
+
+
+def test_print_banner_highlights_kali_when_colors_enabled(monkeypatch):
+    message.C = dict(message._COLORS)
+    theme.apply()
+    message.set_quiet(False)
+    fake = _FakeStderr(isatty=True)
+    monkeypatch.setattr(theme.sys, "stderr", fake)
+    theme.print_banner()
+    highlighted = (
+        f"{message.C['BGREEN']}Kali{message.C['RST']}"
+    )
+    assert highlighted in fake.written
+    assert "\x1b[" in fake.written
+    assert fake.written == (
+        theme.BANNER.replace("Kali", highlighted) + "\n"
+    )
 
 
 def _run_cli(monkeypatch, argv, calls, command):

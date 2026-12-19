@@ -27,10 +27,11 @@ image prompt and MOTD, not the CLI display name. This is
 presentation only. The palette maps symbolic message.C keys to escaping
 sequences that already exist in message._COLORS, so message._COLOR_RE
 still recognizes them, and apply() writes them into the live message.C
-mapping without replacing it. CANONICAL_PROGRAM_NAME is the existing
-display-name seam; PROGRAM_NAME, console scripts, completions,
-runtime/cache paths and guest environment variables stay
-upstream-compatible.
+mapping without replacing it. print_banner() highlights the word Kali in
+the tagline with BGREEN when colors are enabled; BANNER itself carries no
+escape sequences. CANONICAL_PROGRAM_NAME is the existing display-name
+seam; PROGRAM_NAME, console scripts, completions, runtime/cache paths and
+guest environment variables stay upstream-compatible.
 """
 
 import sys
@@ -61,7 +62,7 @@ PALETTE = {
 
 BANNER = (
     f"[ {DISPLAY_NAME} ]\n"
-    "  proot containers for a pocket-sized lab"
+    "  Kali tools in a proot container for a pocket-sized lab"
 )
 
 
@@ -79,7 +80,12 @@ def apply() -> None:
 
 
 def print_banner() -> None:
-    """Write the banner to an interactive stderr unless quiet mode is on."""
+    """Write the banner to an interactive stderr unless quiet mode is on.
+
+    When colors are enabled, the word Kali in the tagline is wrapped in
+    the active BGREEN and RST sequences; otherwise the plain BANNER is
+    written.
+    """
     if message.is_quiet():
         return
     try:
@@ -87,4 +93,9 @@ def print_banner() -> None:
             return
     except (AttributeError, OSError, ValueError):
         return
-    sys.stderr.write(BANNER + "\n")
+    banner = BANNER
+    highlight = message.C.get("BGREEN", "")
+    reset = message.C.get("RST", "")
+    if highlight and reset:
+        banner = banner.replace("Kali", f"{highlight}Kali{reset}")
+    sys.stderr.write(banner + "\n")

@@ -126,7 +126,8 @@ def test_recipe_applies_kali_sh_setup_steps():
     shell_line = (
         "sed -i "
         "'s#^root:\\([^:]*:[^:]*:[^:]*:[^:]*:[^:]*:\\)[^:]*$"
-        "#root:\\1/usr/bin/bash#' /etc/passwd"
+        "#root:\\1/usr/bin/zsh#' /etc/passwd"
+        " && mkdir -p /root/.cache && zsh -ic exit"
     )
     assert shell_line in runs
     assert not any("chsh" in run for run in runs)
@@ -143,7 +144,7 @@ def test_recipe_sets_root_login_shell_in_passwd():
     sed = shutil.which("sed")
     if sed is None:
         pytest.skip("no sed available")
-    line = "root:x:0:0:root:/root:/bin/sh"
+    line = "root:x:0:0:root:/root:/bin/bash"
     other = "daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin"
     runs = [
         instr["value"] for instr in _instructions()
@@ -151,10 +152,14 @@ def test_recipe_sets_root_login_shell_in_passwd():
     ]
     shell_run = next(
         run for run in runs
-        if run.startswith("sed -i ") and run.endswith(" /etc/passwd")
-        and "/usr/bin/bash" in run
+        if run.startswith("sed -i ") and "/etc/passwd" in run
+        and "/usr/bin/zsh" in run
     )
-    args = shlex.split(shell_run)
+    # The cache warm-up runs after the passwd edit in the same step so the
+    # image layer ships a built /root/.cache/zcompdump.
+    sed_command, warmup = shell_run.split(" && ", 1)
+    assert warmup == "mkdir -p /root/.cache && zsh -ic exit"
+    args = shlex.split(sed_command)
     assert args[-1] == "/etc/passwd"
     with tempfile.TemporaryDirectory() as tmp:
         passwd = Path(tmp) / "passwd"
@@ -167,7 +172,7 @@ def test_recipe_sets_root_login_shell_in_passwd():
         assert result.returncode == 0, result.stderr
         updated = passwd.read_text(encoding="utf-8").splitlines()
     assert updated == [
-        "root:x:0:0:root:/root:/usr/bin/bash",
+        "root:x:0:0:root:/root:/usr/bin/zsh",
         other,
     ]
 
