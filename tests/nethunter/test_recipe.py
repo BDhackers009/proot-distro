@@ -9,6 +9,7 @@
 import shlex
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -120,7 +121,15 @@ def test_recipe_applies_kali_sh_setup_steps():
         instr["value"] for instr in instructions
         if instr["name"] == "RUN"
     ]
-    assert any("chsh -s /usr/bin/bash" in run for run in runs)
+    # chsh needs an NSS lookup that the CI runner's proot rejects, so
+    # root's login shell is rewritten in /etc/passwd directly.
+    shell_line = (
+        "sed -i "
+        "'s#^root:\\([^:]*:[^:]*:[^:]*:[^:]*:[^:]*:\\)[^:]*$"
+        "#root:\\1/usr/bin/bash#' /etc/passwd"
+    )
+    assert shell_line in runs
+    assert not any("chsh" in run for run in runs)
     assert any(SOURCES_LIST_LINE in run for run in runs)
     assert any("rm -rf /usr/bin/kali-motd" in run for run in runs)
     # The apt entry carries the double space from the old kali.sh line.
@@ -128,6 +137,39 @@ def test_recipe_applies_kali_sh_setup_steps():
         "deb https://kali.download/kali kali-rolling main contrib  "
         "non-free"
     ) in _read(DOCKERFILE)
+
+
+def test_recipe_sets_root_login_shell_in_passwd():
+    sed = shutil.which("sed")
+    if sed is None:
+        pytest.skip("no sed available")
+    line = "root:x:0:0:root:/root:/bin/sh"
+    other = "daemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin"
+    runs = [
+        instr["value"] for instr in _instructions()
+        if instr["name"] == "RUN"
+    ]
+    shell_run = next(
+        run for run in runs
+        if run.startswith("sed -i ") and run.endswith(" /etc/passwd")
+        and "/usr/bin/bash" in run
+    )
+    args = shlex.split(shell_run)
+    assert args[-1] == "/etc/passwd"
+    with tempfile.TemporaryDirectory() as tmp:
+        passwd = Path(tmp) / "passwd"
+        passwd.write_text(f"{line}\n{other}\n", encoding="utf-8")
+        result = subprocess.run(
+            [sed, *args[1:-1], str(passwd)],
+            capture_output=True,
+            text=True,
+        )
+        assert result.returncode == 0, result.stderr
+        updated = passwd.read_text(encoding="utf-8").splitlines()
+    assert updated == [
+        "root:x:0:0:root:/root:/usr/bin/bash",
+        other,
+    ]
 
 
 def test_recipe_copies_theme_files():
