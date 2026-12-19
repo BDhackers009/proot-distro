@@ -30,6 +30,11 @@ recipe stays in the tree for rebuilding the image from source.
 
 The download flow mirrors nethunter.fetch_kali's verification contract:
 
+0. Before anything is downloaded, ``proot-distro.py list -q`` is run from
+   the checkout root to check whether ``name`` is already installed. An
+   existing container raises ContainerExists so the CLI fails fast with
+   removal/reset or ``--name`` guidance and never touches an existing
+   container or the network.
 1. Download ``SHA256SUMS`` beside the release assets with the built-in
    downloader and read the exact digest for ``nethunter-<arch>.oci.tar``
    through nethunter.sums.expected_sha256(). A missing or malformed entry
@@ -70,6 +75,7 @@ from nethunter.sums import expected_sha256
 
 __all__ = (
     "ARCH_MAP",
+    "ContainerExists",
     "DEFAULT_DEST_DIR",
     "DEFAULT_NAME",
     "RELEASE_BASE",
@@ -109,6 +115,46 @@ DEFAULT_DEST_DIR = "."
 # directory for proot-distro.py so a checkout launched from another cwd
 # still finds the launcher.
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class ContainerExists(Exception):
+    """Raised when the requested container name is already installed."""
+
+    def __init__(self, name: str):
+        self.name = name
+        super().__init__(
+            f"Container {name!r} already exists. Choose another name with "
+            f"--name NAME, or remove it with 'proot-distro remove {name}' "
+            f"or reset it with 'proot-distro reset {name}'."
+        )
+
+
+def _check_container_absent(name: str, runner) -> None:
+    """Raise ContainerExists when *name* is already installed.
+
+    Runs ``proot-distro.py list -q`` through *runner* from the checkout
+    root and compares the returned container names exactly. Any runner
+    failure is reported without echoing the raw argv list.
+    """
+    try:
+        result = runner(
+            [sys.executable, "proot-distro.py", "list", "-q"],
+            check=True,
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            "Could not list installed containers to check whether "
+            f"{name!r} already exists"
+        ) from exc
+    stdout = getattr(result, "stdout", "") or ""
+    if isinstance(stdout, bytes):
+        stdout = stdout.decode("utf-8", errors="replace")
+    installed = {line for line in stdout.splitlines() if line}
+    if name in installed:
+        raise ContainerExists(name)
 
 
 def pd_arch() -> str:
@@ -158,9 +204,12 @@ def install_oci(
 ) -> None:
     """Download, verify and install the NetHunter OCI tarball for *arch*.
 
-    ``SHA256SUMS`` is fetched into *dest_dir* with *fallback*, parsed with
-    expected_sha256(), and the tarball is fetched from
-    ``<base_url>/nethunter-<arch>.oci.tar`` with *fetch*. When *fetch*
+    Before downloading anything, ``proot-distro.py list -q`` is run through
+    *runner* and ContainerExists is raised when *name* is already
+    installed, leaving the existing container untouched and *dest_dir*
+    uncreated. Otherwise ``SHA256SUMS`` is fetched into *dest_dir* with
+    *fallback*, parsed with expected_sha256(), and the tarball is fetched
+    from ``<base_url>/nethunter-<arch>.oci.tar`` with *fetch*. When *fetch*
     raises Aria2Failure, a warning is logged and *fallback* downloads the
     tarball instead; its bytes are verified with verify_sha256() before the
     verified temporary file is atomically renamed to its final name in
@@ -168,13 +217,14 @@ def install_oci(
     ``[sys.executable, "proot-distro.py", "install", <path>, "--name",
     <name>]`` with ``check=True`` and the checkout root as ``cwd``.
 
-    Raises ValueError for an unsupported *arch*, ChecksumNotFound when the
-    sums index has no valid entry for the asset, ChecksumMismatch when the
-    downloaded bytes do not match, and propagates download, filesystem or
-    runner errors. No partial or unverified file is left in *dest_dir* on
-    failure.
+    Raises ContainerExists when *name* is already installed, ValueError for
+    an unsupported *arch*, ChecksumNotFound when the sums index has no
+    valid entry for the asset, ChecksumMismatch when the downloaded bytes
+    do not match, and propagates download, filesystem or runner errors. No
+    partial or unverified file is left in *dest_dir* on failure.
     """
     _check_arch(arch)
+    _check_container_absent(name, runner)
     os.makedirs(dest_dir, exist_ok=True)
 
     base = base_url.rstrip("/")
@@ -274,6 +324,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     except KeyboardInterrupt:
         message.crit_error("Aborted by user.")
         return 130
+    except ContainerExists as exc:
+        message.crit_error(str(exc))
+        return 1
     except Exception as exc:
         detail = str(exc) or type(exc).__name__
         message.crit_error(f"Could not install NetHunter image: {detail}")

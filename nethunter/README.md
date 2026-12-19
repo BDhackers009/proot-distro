@@ -20,7 +20,10 @@ the matching OCI tarball from the latest GitHub release, verifies its SHA-256
 against the release `SHA256SUMS` (with `aria2c` when available and the
 built-in downloader as fallback), and installs it as the container `kali`.
 Pass `--arch`, `--name` or `--base-url` to override the detected
-architecture, container name or release base URL.
+architecture, container name or release base URL. If the container `kali`
+already exists, the installer stops before downloading; pass `--name NAME`
+to install under another name, or remove or reset the existing container
+with `proot-distro remove kali` or `proot-distro reset kali`.
 
 The OCI tarball is about 242 MB. Allow at least 1.2 GB of free storage for
 the download, extraction and installed container. The verified tarball is

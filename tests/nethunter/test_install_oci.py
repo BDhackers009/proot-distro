@@ -94,17 +94,42 @@ class FakeFetch:
 
 
 class FakeRunner:
-    """Stand-in for subprocess.run that records the install invocation."""
+    """Stand-in for subprocess.run that records every invocation.
 
-    def __init__(self, fail=None):
+    ``list -q`` answers from *installed* so the existing-container preflight
+    sees a realistic listing; *fail* is raised only for the install call.
+    """
+
+    def __init__(self, fail=None, installed=()):
         self.fail = fail
+        self.installed = tuple(installed)
         self.calls = []
 
     def __call__(self, cmd, **kwargs):
-        self.calls.append((list(cmd), dict(kwargs)))
+        argv = list(cmd)
+        self.calls.append((argv, dict(kwargs)))
+        if argv[1:] == ["proot-distro.py", "list", "-q"]:
+            stdout = "".join(f"{name}\n" for name in self.installed)
+            return subprocess.CompletedProcess(
+                argv, 0, stdout=stdout, stderr="",
+            )
         if self.fail is not None:
             raise self.fail
-        return subprocess.CompletedProcess(cmd, 0)
+        return subprocess.CompletedProcess(argv, 0)
+
+    @property
+    def preflight_calls(self):
+        return [
+            call for call in self.calls
+            if call[0][1:] == ["proot-distro.py", "list", "-q"]
+        ]
+
+    @property
+    def install_calls(self):
+        return [
+            call for call in self.calls
+            if call[0][1:3] == ["proot-distro.py", "install"]
+        ]
 
 
 def _dest_dir(tmp_path):
@@ -226,8 +251,20 @@ def test_install_downloads_verifies_and_runs_installer(tmp_path):
     assert temp_path.endswith(".tmp")
     assert not os.path.exists(temp_path)
 
-    assert len(runner.calls) == 1
-    cmd, kwargs = runner.calls[0]
+    assert len(runner.preflight_calls) == 1
+    cmd, kwargs = runner.preflight_calls[0]
+    assert cmd == [
+        sys.executable, "proot-distro.py", "list", "-q",
+    ]
+    assert kwargs == {
+        "check": True,
+        "cwd": install_oci.REPO_ROOT,
+        "capture_output": True,
+        "text": True,
+    }
+
+    assert len(runner.install_calls) == 1
+    cmd, kwargs = runner.install_calls[0]
     assert cmd == [
         sys.executable, "proot-distro.py", "install", final_path,
         "--name", "kali",
@@ -251,7 +288,7 @@ def test_install_uses_arch_specific_asset(tmp_path, arch):
     asset = f"nethunter-{arch}.oci.tar"
     assert fetch.calls[0][0] == f"{RELEASE_BASE}/{asset}"
     assert _names(dest_dir) == [asset]
-    assert runner.calls[0][0][3] == _final_path(dest_dir, arch)
+    assert runner.install_calls[0][0][3] == _final_path(dest_dir, arch)
 
 
 def test_install_accepts_custom_name_and_base_url(tmp_path):
@@ -273,8 +310,67 @@ def test_install_accepts_custom_name_and_base_url(tmp_path):
         "https://mirror.example/nethunter/releases/"
         "nethunter-x86_64.oci.tar"
     )
-    cmd, _kwargs = runner.calls[0]
+    cmd, _kwargs = runner.install_calls[0]
     assert cmd[-2:] == ["--name", "hunter"]
+
+
+def test_existing_container_raises_before_any_download(tmp_path):
+    dest_dir = _dest_dir(tmp_path)
+    fallback = FakeFallback(sums_url=SUMS_URL, sums_text=_sums_text(PAYLOAD_SHA))
+    fetch = FakeFetch()
+    runner = FakeRunner(installed=("ubuntu", "kali"))
+
+    with pytest.raises(install_oci.ContainerExists) as excinfo:
+        install_oci.install_oci(
+            str(dest_dir), "aarch64",
+            fetch=fetch, fallback=fallback, runner=runner,
+        )
+
+    text = str(excinfo.value)
+    assert "kali" in text
+    assert "already exists" in text
+    assert "--name" in text
+    assert "proot-distro remove kali" in text
+    assert "proot-distro reset kali" in text
+    assert "proot-distro.py" not in text
+    assert fallback.calls == []
+    assert fetch.calls == []
+    assert runner.install_calls == []
+    assert len(runner.preflight_calls) == 1
+    assert not dest_dir.exists()
+
+
+def test_existing_other_name_does_not_block_custom_name(tmp_path):
+    dest_dir = _dest_dir(tmp_path)
+    fallback = FakeFallback(sums_url=SUMS_URL, sums_text=_sums_text(PAYLOAD_SHA))
+    fetch = FakeFetch()
+    runner = FakeRunner(installed=("kali", "kali2", "mykali"))
+
+    install_oci.install_oci(
+        str(dest_dir), "aarch64", name="hunter",
+        fetch=fetch, fallback=fallback, runner=runner,
+    )
+
+    assert len(runner.preflight_calls) == 1
+    assert len(runner.install_calls) == 1
+    assert runner.install_calls[0][0][-2:] == ["--name", "hunter"]
+    assert _names(dest_dir) == ["nethunter-aarch64.oci.tar"]
+
+
+def test_preflight_only_matches_exact_container_name(tmp_path):
+    dest_dir = _dest_dir(tmp_path)
+    fallback = FakeFallback(sums_url=SUMS_URL, sums_text=_sums_text(PAYLOAD_SHA))
+    fetch = FakeFetch()
+    runner = FakeRunner(installed=("kali2", "mykali"))
+
+    install_oci.install_oci(
+        str(dest_dir), "aarch64",
+        fetch=fetch, fallback=fallback, runner=runner,
+    )
+
+    assert len(runner.install_calls) == 1
+    assert len(fetch.calls) == 1
+    assert _names(dest_dir) == ["nethunter-aarch64.oci.tar"]
 
 
 def test_wrong_sums_hash_raises_and_leaves_nothing(tmp_path):
@@ -291,7 +387,7 @@ def test_wrong_sums_hash_raises_and_leaves_nothing(tmp_path):
 
     assert len(fetch.calls) == 1
     assert fetch.calls[0][2] == WRONG_SHA
-    assert runner.calls == []
+    assert runner.install_calls == []
     assert _names(dest_dir) == []
     assert _tmp_files(dest_dir) == []
 
@@ -308,7 +404,7 @@ def test_tampered_fetch_payload_raises_and_leaves_nothing(tmp_path):
             fetch=fetch, fallback=fallback, runner=runner,
         )
 
-    assert runner.calls == []
+    assert runner.install_calls == []
     assert _names(dest_dir) == []
     assert _tmp_files(dest_dir) == []
 
@@ -328,7 +424,7 @@ def test_missing_sums_entry_never_downloads_tarball(tmp_path):
 
     assert [url for url, _ in fallback.calls] == [SUMS_URL]
     assert fetch.calls == []
-    assert runner.calls == []
+    assert runner.install_calls == []
     assert _names(dest_dir) == []
 
 
@@ -354,7 +450,7 @@ def test_aria2_failure_falls_back_and_verifies(tmp_path):
     assert fetch.calls[0][2] == PAYLOAD_SHA
     assert Path(_final_path(dest_dir)).read_bytes() == PAYLOAD
     assert _names(dest_dir) == ["nethunter-aarch64.oci.tar"]
-    assert len(runner.calls) == 1
+    assert len(runner.install_calls) == 1
     warnings = [text for kind, text in events if kind == "warning"]
     assert len(warnings) == 1
     assert "falling back to the built-in downloader" in warnings[0]
@@ -375,7 +471,7 @@ def test_aria2_failure_fallback_is_checksum_verified(tmp_path):
             fetch=fetch, fallback=fallback, runner=runner,
         )
 
-    assert runner.calls == []
+    assert runner.install_calls == []
     assert _names(dest_dir) == []
     assert _tmp_files(dest_dir) == []
 
@@ -393,7 +489,8 @@ def test_sums_download_failure_cleans_up_temp_file(tmp_path):
         )
 
     assert fetch.calls == []
-    assert runner.calls == []
+    assert runner.install_calls == []
+    assert len(runner.preflight_calls) == 1
     assert _names(dest_dir) == []
 
 
@@ -467,6 +564,24 @@ def test_cli_accepts_overrides(monkeypatch):
         install_oci.DEFAULT_DEST_DIR, "x86_64", "hunter",
         "https://mirror.example/oci",
     )]
+
+
+def test_cli_reports_existing_container_actionably(monkeypatch, capsys):
+    def fake_install(dest_dir, arch, *, name, base_url):
+        raise install_oci.ContainerExists(name)
+
+    monkeypatch.setattr(install_oci, "install_oci", fake_install)
+
+    assert install_oci.main(["--arch", "aarch64"]) == 1
+    err = capsys.readouterr().err
+    assert "kali" in err
+    assert "already exists" in err
+    assert "--name" in err
+    assert "proot-distro remove kali" in err
+    assert "proot-distro reset kali" in err
+    assert "proot-distro.py" not in err
+    assert "Could not install NetHunter image" not in err
+    assert "Traceback" not in err
 
 
 def test_cli_reports_errors_without_traceback(monkeypatch, capsys):
@@ -665,6 +780,8 @@ def test_readme_documents_oci_first_quick_start():
     assert "1.2 GB" in text
     assert "fetch_kali" in text
     assert "rebuild" in text.lower()
+    assert "proot-distro remove kali" in text
+    assert "proot-distro reset kali" in text
 
 
 def test_design_spec_records_oci_first_decision_and_benchmark():
