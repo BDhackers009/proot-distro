@@ -562,7 +562,7 @@ def test_workflow_release_job_publishes_tarballs_and_sums():
     assert re.search(r"^\s+merge-multiple: true$", text, re.MULTILINE)
     assert "sha256sum" in text
     assert "> SHA256SUMS" in text
-    assert "softprops/action-gh-release@v2" in text
+    assert "softprops/action-gh-release@v3" in text
     files_block = text.split("files: |", 1)[1]
     for arch in ARCHES:
         assert install_oci.asset_name(arch) in files_block
@@ -584,9 +584,13 @@ def test_readme_documents_oci_first_quick_start():
         "pkg install -y python proot git aria2",
         "git clone https://github.com/BDhackers009/proot-distro.git",
         "python -m nethunter.install_oci",
-        "proot-distro login kali",
+        "python proot-distro.py login kali",
     ):
         assert command in text
+    assert (
+        "python -m nethunter.install_oci\npython proot-distro.py login kali"
+        in text
+    )
     assert "242 MB" in text
     assert "1.2 GB" in text
     assert "fetch_kali" in text

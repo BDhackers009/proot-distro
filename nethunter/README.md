@@ -12,7 +12,7 @@ pkg install -y python proot git aria2
 git clone https://github.com/BDhackers009/proot-distro.git
 cd proot-distro
 python -m nethunter.install_oci
-proot-distro login kali
+python proot-distro.py login kali
 ```
 
 `python -m nethunter.install_oci` detects the device architecture, downloads
