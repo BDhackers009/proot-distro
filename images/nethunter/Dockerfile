@@ -13,7 +13,7 @@ ADD context/nethunter-rootfs.tar.xz /
 
 # Container setup carried over from the old kali.sh plugin.
 ARG TIMEZONE=UTC
-RUN sed -i 's#^root:\([^:]*:[^:]*:[^:]*:[^:]*:[^:]*:\)[^:]*$#root:\1/usr/bin/zsh#' /etc/passwd && mkdir -p /root/.cache && zsh -ic exit
+RUN sed -i 's#^root:\([^:]*:[^:]*:[^:]*:[^:]*:[^:]*:\)[^:]*$#root:\1/usr/bin/zsh#' /etc/passwd && mkdir -p /root/.cache && zsh -ic exit && install -d -o 100000 -g 100000 -m 0700 /home/kali/.cache && runuser -u kali -- env HOME=/home/kali zsh -ic exit && chown -R 100000:100000 /home/kali/.cache
 RUN echo "${TIMEZONE}" > /etc/timezone
 RUN rm -rf /usr/bin/kali-motd
 RUN echo "deb https://kali.download/kali kali-rolling main contrib  non-free" > /etc/apt/sources.list

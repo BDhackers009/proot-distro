@@ -37,6 +37,22 @@ SOURCES_LIST_LINE = (
     'non-free" > /etc/apt/sources.list'
 )
 
+ROOT_ZSH_WARMUP = (
+    "mkdir -p /root/.cache",
+    "zsh -ic exit",
+)
+KALI_ZSH_WARMUP = (
+    "install -d -o 100000 -g 100000 -m 0700 /home/kali/.cache",
+    "runuser -u kali -- env HOME=/home/kali zsh -ic exit",
+    "chown -R 100000:100000 /home/kali/.cache",
+)
+WARMUP_COMMANDS = ROOT_ZSH_WARMUP + KALI_ZSH_WARMUP
+PASSWD_SED = (
+    "sed -i "
+    "'s#^root:\\([^:]*:[^:]*:[^:]*:[^:]*:[^:]*:\\)[^:]*$"
+    "#root:\\1/usr/bin/zsh#' /etc/passwd"
+)
+
 DOCUMENTED_COMMANDS = (
     "python -m nethunter.fetch_kali "
     "--context images/nethunter/context --arch aarch64",
@@ -124,10 +140,7 @@ def test_recipe_applies_kali_sh_setup_steps():
     # chsh needs an NSS lookup that the CI runner's proot rejects, so
     # root's login shell is rewritten in /etc/passwd directly.
     shell_line = (
-        "sed -i "
-        "'s#^root:\\([^:]*:[^:]*:[^:]*:[^:]*:[^:]*:\\)[^:]*$"
-        "#root:\\1/usr/bin/zsh#' /etc/passwd"
-        " && mkdir -p /root/.cache && zsh -ic exit"
+        PASSWD_SED + " && " + " && ".join(WARMUP_COMMANDS)
     )
     assert shell_line in runs
     assert not any("chsh" in run for run in runs)
@@ -156,9 +169,10 @@ def test_recipe_sets_root_login_shell_in_passwd():
         and "/usr/bin/zsh" in run
     )
     # The cache warm-up runs after the passwd edit in the same step so the
-    # image layer ships a built /root/.cache/zcompdump.
+    # image layer ships built zcompdump files for root and the kali user.
     sed_command, warmup = shell_run.split(" && ", 1)
-    assert warmup == "mkdir -p /root/.cache && zsh -ic exit"
+    assert warmup == " && ".join(WARMUP_COMMANDS)
+    assert PASSWD_SED == sed_command
     args = shlex.split(sed_command)
     assert args[-1] == "/etc/passwd"
     with tempfile.TemporaryDirectory() as tmp:
