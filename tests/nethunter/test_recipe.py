@@ -52,6 +52,11 @@ PASSWD_SED = (
     "'s#^root:\\([^:]*:[^:]*:[^:]*:[^:]*:[^:]*:\\)[^:]*$"
     "#root:\\1/usr/bin/zsh#' /etc/passwd"
 )
+SUDOERS_DROPIN = (
+    "printf 'kali ALL=(ALL:ALL) ALL\\n' "
+    "> /etc/sudoers.d/kali-user "
+    "&& chmod 0440 /etc/sudoers.d/kali-user"
+)
 
 DOCUMENTED_COMMANDS = (
     "python -m nethunter.fetch_kali "
@@ -138,9 +143,12 @@ def test_recipe_applies_kali_sh_setup_steps():
         if instr["name"] == "RUN"
     ]
     # chsh needs an NSS lookup that the CI runner's proot rejects, so
-    # root's login shell is rewritten in /etc/passwd directly.
+    # root's login shell is rewritten in /etc/passwd directly. The sudo
+    # drop-in follows the cache warm-ups because proot-distro does not
+    # pass the guest sudo group to the kali user.
     shell_line = (
-        PASSWD_SED + " && " + " && ".join(WARMUP_COMMANDS)
+        PASSWD_SED + " && "
+        + " && ".join(WARMUP_COMMANDS + (SUDOERS_DROPIN,))
     )
     assert shell_line in runs
     assert not any("chsh" in run for run in runs)
@@ -168,10 +176,13 @@ def test_recipe_sets_root_login_shell_in_passwd():
         if run.startswith("sed -i ") and "/etc/passwd" in run
         and "/usr/bin/zsh" in run
     )
-    # The cache warm-up runs after the passwd edit in the same step so the
-    # image layer ships built zcompdump files for root and the kali user.
-    sed_command, warmup = shell_run.split(" && ", 1)
-    assert warmup == " && ".join(WARMUP_COMMANDS)
+    # The cache warm-up runs after the passwd edit and the sudo drop-in
+    # runs after the warm-ups in the same step.
+    sed_command, setup = shell_run.split(" && ", 1)
+    expected_setup = " && ".join(
+        WARMUP_COMMANDS + (SUDOERS_DROPIN,)
+    )
+    assert setup == expected_setup
     assert PASSWD_SED == sed_command
     args = shlex.split(sed_command)
     assert args[-1] == "/etc/passwd"
@@ -189,6 +200,26 @@ def test_recipe_sets_root_login_shell_in_passwd():
         "root:x:0:0:root:/root:/usr/bin/zsh",
         other,
     ]
+
+
+def test_recipe_sets_password_sudo_dropin_for_kali_user():
+    text = _read(DOCKERFILE)
+    assert SUDOERS_DROPIN in text
+    assert (
+        "printf 'kali ALL=(ALL:ALL) ALL\\n' > /etc/sudoers.d/kali-user"
+    ) in text
+    assert "chmod 0440 /etc/sudoers.d/kali-user" in text
+    assert "NOPASSWD" not in text
+
+    runs = [
+        instr["value"] for instr in _instructions()
+        if instr["name"] == "RUN"
+    ]
+    setup_run = next(
+        run for run in runs
+        if run.startswith("sed -i ") and "/etc/passwd" in run
+    )
+    assert setup_run.endswith(" && " + SUDOERS_DROPIN)
 
 
 def test_recipe_copies_theme_files():
