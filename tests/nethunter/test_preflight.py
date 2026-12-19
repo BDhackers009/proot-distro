@@ -1,0 +1,141 @@
+# Tests for nethunter.preflight - inspecting and normalizing the rootfs
+# tarball before the image recipe hands it to ADD.
+#
+# The synthetic archives are built in tmp_path; no real NetHunter rootfs is
+# needed. The main fixture mirrors the member kinds that matter: a setuid
+# regular file, a hard link to it, a FIFO, a symlink and a directory.
+
+import io
+import tarfile
+
+import pytest
+
+from nethunter.preflight import TarReport, inspect_tarball, normalize_tarball
+
+PAYLOAD = b"#!/bin/sh\necho nethunter\n"
+
+
+def _add_bytes(tf, name, data, mode=0o644):
+    info = tarfile.TarInfo(name)
+    info.size = len(data)
+    info.mode = mode
+    tf.addfile(info, io.BytesIO(data))
+
+
+def _build_rootfs_tar(path):
+    with tarfile.open(str(path), "w:xz") as tf:
+        directory = tarfile.TarInfo("usr")
+        directory.type = tarfile.DIRTYPE
+        directory.mode = 0o755
+        tf.addfile(directory)
+
+        _add_bytes(tf, "usr/suid-tool", PAYLOAD, 0o4755)
+
+        link = tarfile.TarInfo("usr/suid-tool-link")
+        link.type = tarfile.LNKTYPE
+        link.linkname = "usr/suid-tool"
+        link.mode = 0o4755
+        tf.addfile(link)
+
+        fifo = tarfile.TarInfo("run/fifo")
+        fifo.type = tarfile.FIFOTYPE
+        fifo.mode = 0o640
+        tf.addfile(fifo)
+
+        symlink = tarfile.TarInfo("usr/suid-tool-sym")
+        symlink.type = tarfile.SYMTYPE
+        symlink.linkname = "suid-tool"
+        symlink.mode = 0o777
+        tf.addfile(symlink)
+    return str(path)
+
+
+def test_inspect_tarball_counts_hardlinks_special_and_setuid(tmp_path):
+    src = _build_rootfs_tar(tmp_path / "rootfs.tar.xz")
+
+    report = inspect_tarball(src)
+
+    assert isinstance(report, TarReport)
+    assert (report.hardlinks, report.special, report.setuid) == (1, 1, 1)
+    assert isinstance(report.hardlinks, int)
+    assert isinstance(report.special, int)
+    assert isinstance(report.setuid, int)
+
+
+def test_normalize_preserves_hardlink_content_and_modes(tmp_path):
+    src = _build_rootfs_tar(tmp_path / "rootfs.tar.xz")
+    dst = tmp_path / "rootfs.tar"
+
+    assert normalize_tarball(src, str(dst)) == str(dst)
+
+    # "r:" reads an uncompressed tar only, so opening it also proves the
+    # output carries no compression that ADD would have to understand.
+    with tarfile.open(str(dst), "r:") as tf:
+        members = {member.name: member for member in tf.getmembers()}
+
+        link = members["usr/suid-tool-link"]
+        assert link.isreg()
+        assert not link.islnk()
+        assert link.mode == 0o4755
+        assert link.linkname == ""
+        assert tf.extractfile(link).read() == PAYLOAD
+
+        original = members["usr/suid-tool"]
+        assert original.isreg()
+        assert original.mode == 0o4755
+        assert tf.extractfile(original).read() == PAYLOAD
+
+        symlink = members["usr/suid-tool-sym"]
+        assert symlink.issym()
+        assert symlink.linkname == "suid-tool"
+        assert symlink.mode == 0o777
+
+        directory = members["usr"]
+        assert directory.isdir()
+        assert directory.mode == 0o755
+
+        assert "run/fifo" not in members
+        assert not any(member.isfifo() for member in members.values())
+
+
+def test_inspect_and_normalize_skip_devices_fifo_and_socket(tmp_path):
+    src = tmp_path / "special.tar.xz"
+    with tarfile.open(str(src), "w:xz") as tf:
+        _add_bytes(tf, "keep", b"keep", 0o600)
+        for name, kind in (
+            ("dev/fifo", tarfile.FIFOTYPE),
+            ("dev/char", tarfile.CHRTYPE),
+            ("dev/block", tarfile.BLKTYPE),
+            ("dev/socket", b"s"),
+        ):
+            info = tarfile.TarInfo(name)
+            info.type = kind
+            info.mode = 0o660
+            tf.addfile(info)
+
+    report = inspect_tarball(str(src))
+    assert (report.hardlinks, report.special, report.setuid) == (0, 4, 0)
+
+    dst = tmp_path / "normalized.tar"
+    assert normalize_tarball(str(src), str(dst)) == str(dst)
+    with tarfile.open(str(dst), "r:") as tf:
+        assert [member.name for member in tf.getmembers()] == ["keep"]
+
+
+def test_normalize_failure_keeps_existing_dst_and_removes_temp(tmp_path):
+    src = tmp_path / "dangling.tar.xz"
+    with tarfile.open(str(src), "w:xz") as tf:
+        link = tarfile.TarInfo("dangling")
+        link.type = tarfile.LNKTYPE
+        link.linkname = "missing"
+        link.mode = 0o644
+        tf.addfile(link)
+
+    dst = tmp_path / "rootfs.tar"
+    dst.write_bytes(b"previous")
+
+    with pytest.raises(tarfile.TarError):
+        normalize_tarball(str(src), str(dst))
+
+    assert dst.read_bytes() == b"previous"
+    assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
