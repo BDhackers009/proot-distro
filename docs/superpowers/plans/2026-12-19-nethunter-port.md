@@ -18,7 +18,7 @@
 - Use values from the spec verbatim: `-x6 -s6 -k1M --no-conf --console-log-level=warn`; SHA source `https://kali.download/nethunter-images/current/rootfs/SHA256SUMS`; file names `kali-nethunter-rootfs-nano-arm64.tar.xz` (aarch64), `kali-nethunter-rootfs-nano-armhf.tar.xz` (arm), `kali-nethunter-rootfs-minimal-amd64.tar.xz` (x86_64), `kali-nethunter-rootfs-minimal-i386.tar.xz` (i686).
 - Follow `AGENTS.md` in the fork: tests for every change, no raw tracebacks, no path escapes, commit only after tests pass, commit header `scope: brief description` plus body and `Co-Authored-By`. Push only if asked.
 - Keep upstream's GPL-3 notices and attribution; the fork is a derivative work.
-- Owner still owes final name, palette, MOTD text, image tag and publish decision. Use `NetHunter Distro` and `nethunter:local` as working placeholders until then; never copy official art.
+- Owner decided the project and CLI display name stays `PRoot-Distro`; `NetHunter Distro` is only the container-side theme name. The custom palette and container prompt/MOTD remain the distinct theme; `nethunter:local` is the local image tag; never copy official art.
 - Never write the SSH password into a file, memory or source. Take it from an environment variable at test time.
 
 ## Review Focus
@@ -38,20 +38,21 @@
 - Modify: none
 
 **Interfaces:**
-- Produces: repository root used by Tasks 2-7, at v5.11.0 with `upstream` remote.
+- Produces: repository root used by Tasks 2-7, at v5.11.0 with `origin` at `bdhackers009/proot-distro` and `upstream` at `termux/proot-distro`.
 
-- [ ] **Step 1: Clone upstream locally and branch**
+- [ ] **Step 1: Clone the fork locally and branch**
 
 Run:
 ```bash
 cd "<repo-parent>"
-gh repo clone termux/proot-distro nethunter-proot-distro
+gh repo clone bdhackers009/proot-distro nethunter-proot-distro
 cd nethunter-proot-distro
+git remote add upstream https://github.com/termux/proot-distro.git
+git fetch upstream --tags
 git checkout v5.11.0
 git switch -c kali/v5-port
-git remote add upstream https://github.com/termux/proot-distro.git
 ```
-Expected: clean tree on `kali/v5-port`, `git remote -v` shows both `origin` and `upstream` pointing at termux/proot-distro.
+Expected: clean tree on `kali/v5-port`, `git remote -v` shows `origin` at `bdhackers009/proot-distro` and `upstream` at `termux/proot-distro`.
 
 - [ ] **Step 2: Record the baseline**
 
@@ -203,11 +204,11 @@ Commit with a `feat:` header and a body describing the fallback contract.
 
 **Interfaces:**
 - Consumes: `proot_distro.message.C`, `message.is_quiet`, `proot_distro.constants.CANONICAL_PROGRAM_NAME`.
-- Produces: `DISPLAY_NAME: str`, `BANNER: str`, `PALETTE: dict[str, str]`, `apply() -> None`, `print_banner() -> None`.
+- Produces: `DISPLAY_NAME: str` (`PRoot-Distro`), `CONTAINER_NAME: str` (`NetHunter Distro`), `BANNER: str`, `PALETTE: dict[str, str]`, `apply() -> None`, `print_banner() -> None`.
 
 - [ ] **Step 1: Write failing tests**
 
-Assert every `PALETTE` value is one of the existing `message._COLORS.values()` (so `_COLOR_RE` still matches). With `message.C = dict(message._COLORS)`, `apply()` changes the mapped keys and sets `constants.CANONICAL_PROGRAM_NAME = DISPLAY_NAME`; with `message.C = dict(message._EMPTY)`, `apply()` leaves all values empty. Assert `BANNER` contains `DISPLAY_NAME` and does not contain "NetHunter" official-art markers. Assert `print_banner()` writes nothing when `message.is_quiet()` is true or stderr is not a TTY.
+Assert `DISPLAY_NAME` is `PRoot-Distro`, `CONTAINER_NAME` is `NetHunter Distro`, and every `PALETTE` value is one of the existing `message._COLORS.values()` (so `_COLOR_RE` still matches). With `message.C = dict(message._COLORS)`, `apply()` changes the mapped keys and sets `constants.CANONICAL_PROGRAM_NAME = DISPLAY_NAME`; with `message.C = dict(message._EMPTY)`, `apply()` leaves all values empty. Assert CLI help renders `DISPLAY_NAME` and not `CONTAINER_NAME`, `BANNER` contains `DISPLAY_NAME` and does not contain "NetHunter" official-art markers, and `print_banner()` writes nothing when `message.is_quiet()` is true or stderr is not a TTY.
 
 - [ ] **Step 2: Run them**
 
@@ -216,7 +217,7 @@ Expected: FAIL with module not found.
 
 - [ ] **Step 3: Implement `nethunter/theme.py`**
 
-Write original banner text and a palette that reuses only sequences already present in `message._COLORS.values()`. `apply()` mutates `message.C` in place (never replaces the object used by callers) and assigns `CANONICAL_PROGRAM_NAME`. `print_banner()` writes to stderr only on a TTY and when not quiet.
+Write original banner text and a palette that reuses only sequences already present in `message._COLORS.values()`. Keep `DISPLAY_NAME` as `PRoot-Distro`, export `CONTAINER_NAME` as `NetHunter Distro` for the container-side theme files, and derive `BANNER` from `DISPLAY_NAME`. `apply()` mutates `message.C` in place (never replaces the object used by callers) and assigns `CANONICAL_PROGRAM_NAME`. `print_banner()` writes to stderr only on a TTY and when not quiet.
 
 - [ ] **Step 4: Add the hook**
 
@@ -248,7 +249,7 @@ Commit with a `feat:` header and a body stating the identity is display-only and
 
 - [ ] **Step 1: Write failing tests**
 
-Assert the Dockerfile starts with `FROM scratch`, contains `ADD nethunter-rootfs.tar.xz /`, contains no remote URL in an `ADD`/`COPY` line, contains `ARG TIMEZONE=UTC` and `RUN echo "${TIMEZONE}" > /etc/timezone`, contains the `sources.list` line from `kali.sh`, removes `kali-motd`, and COPYs both theme files into `/etc/profile.d/00-nethunter-brand.sh` and `/etc/motd`.
+Assert the Dockerfile starts with `FROM scratch`, contains `ADD nethunter-rootfs.tar.xz /`, contains no remote URL in an `ADD`/`COPY` line, contains `ARG TIMEZONE=UTC` and `RUN echo "${TIMEZONE}" > /etc/timezone`, contains the `sources.list` line from `kali.sh`, removes `kali-motd`, and COPYs both theme files into `/etc/profile.d/00-nethunter-brand.sh` and `/etc/motd`. Assert the prompt, MOTD and rendered prompt output contain `theme.CONTAINER_NAME`, not `theme.DISPLAY_NAME`.
 
 - [ ] **Step 2: Run them**
 
@@ -257,7 +258,7 @@ Expected: FAIL with file not found.
 
 - [ ] **Step 3: Write the recipe**
 
-Create the Dockerfile with `FROM scratch`, local `ADD`, the `RUN` steps from our old `kali.sh`, and `COPY` of our own prompt and MOTD. Create original prompt/MOTD content only.
+Create the Dockerfile with `FROM scratch`, local `ADD`, the `RUN` steps from our old `kali.sh`, and `COPY` of our own prompt and MOTD. Create original prompt/MOTD content only, using the container-side theme name `NetHunter Distro`.
 
 - [ ] **Step 4: Write the user instructions**
 

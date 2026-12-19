@@ -151,12 +151,12 @@ def test_readme_documents_build_and_install_commands():
     assert block in text
 
 
-def test_theme_files_use_display_name_and_original_wording():
+def test_theme_files_use_container_name_and_original_wording():
     prompt = _read(PROMPT_SCRIPT)
     motd = _read(MOTD)
 
-    assert theme.DISPLAY_NAME in prompt
-    assert theme.DISPLAY_NAME in motd
+    assert theme.CONTAINER_NAME in prompt
+    assert theme.CONTAINER_NAME in motd
     for content in (prompt, motd):
         assert "\x1b" not in content
         lowered = content.lower()
@@ -212,7 +212,7 @@ def _render_prompt(env_overrides):
 
 def test_prompt_script_colors_by_default():
     rendered = _render_prompt({})
-    assert theme.DISPLAY_NAME in rendered
+    assert theme.CONTAINER_NAME in rendered
     # Bash prompt strings spell the escape as \033 so readline can measure
     # the \[ \] non-printing spans at display time.
     assert "\\033[" in rendered
@@ -221,11 +221,11 @@ def test_prompt_script_colors_by_default():
 def test_prompt_script_respects_no_color_switches():
     for variable in ("NO_COLOR", "PD_FORCE_NO_COLORS"):
         rendered = _render_prompt({variable: "1"})
-        assert theme.DISPLAY_NAME in rendered
+        assert theme.CONTAINER_NAME in rendered
         assert "\x1b[" not in rendered
         assert "\\033[" not in rendered
 
     rendered = _render_prompt({"TERM": "dumb"})
-    assert theme.DISPLAY_NAME in rendered
+    assert theme.CONTAINER_NAME in rendered
     assert "\x1b[" not in rendered
     assert "\\033[" not in rendered

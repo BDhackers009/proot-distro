@@ -66,7 +66,8 @@ our NetHunter image, and an identity that is clearly our own.
 ### Repository
 
 - New checkout `<repo>` (`<repo-parent>/nethunter-proot-distro`).
-- `upstream` remote points at `termux/proot-distro`; branch from v5.11.0.
+- `origin` remote points at `bdhackers009/proot-distro`; `upstream` at
+  `termux/proot-distro`; branch from v5.11.0.
 - Old `our-proot-distro` stays as a behavior reference only, read-only.
 - Extensions live in a compact `nethunter/` area; changes to upstream
   files stay small and marked so merges are obvious.
@@ -112,13 +113,15 @@ our NetHunter image, and an identity that is clearly our own.
 
 ### Theme
 
-- CLI: `nethunter/theme.py` supplies our palette and banner; small hooks
-  in `message.py` and `commands/help/pages.py` apply our product name and
-  help text. `PD_FORCE_NO_COLORS` must still work. Original artwork and
-  wording only; no official NetHunter or Termux assets.
-- Container: our own `/etc/profile.d/` prompt and MOTD are written into
-  the image by the Dockerfile. They are authored for this project, not
-  copied from official NetHunter.
+- CLI: `nethunter/theme.py` supplies our palette and banner; the CLI
+  display name stays `PRoot-Distro`. Small hooks in `message.py` and
+  `commands/help/pages.py` apply our palette and help text.
+  `PD_FORCE_NO_COLORS` must still work. Original artwork and wording only;
+  no official NetHunter or Termux assets.
+- Container: our own `/etc/profile.d/` prompt and MOTD use the
+  container-side theme name `NetHunter Distro`; `theme.CONTAINER_NAME`
+  records it. They are authored for this project, not copied from
+  official NetHunter.
 
 ### Verification
 
@@ -145,12 +148,13 @@ our NetHunter image, and an identity that is clearly our own.
   normalize the tarball rather than patching upstream's build engine.
 - End-to-end verification runs on the owner's Termux device over SSH.
 - The identity is display-only. `PROGRAM_NAME`, packaging, console
-  scripts, completions and user-state paths stay upstream-compatible;
-  our name lives in the banner, palette, help text and container theme.
+  scripts, completions and user-state paths stay upstream-compatible.
+  Owner decided the project and CLI display name stays `PRoot-Distro`;
+  `NetHunter Distro` is only the container-side theme name used by the
+  prompt and MOTD. Our palette and container prompt/MOTD remain the
+  distinct theme.
 
 ## Open decisions (owner)
 
-- Final product name, CLI command name and image tag / registry.
-- Exact palette, banner text, prompt and MOTD content.
-- Whether the built image is published to a registry or built locally
-  by users.
+- Image tag / registry and whether the built image is published or built
+  locally by users.

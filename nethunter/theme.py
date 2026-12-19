@@ -21,12 +21,14 @@
 
 """Display identity for the NetHunter PRoot-Distro CLI.
 
-This is presentation only. The palette maps symbolic message.C keys to
-escaping sequences that already exist in message._COLORS, so
-message._COLOR_RE still recognizes them, and apply() writes them into
-the live message.C mapping without replacing it. CANONICAL_PROGRAM_NAME
-is the existing display-name seam; PROGRAM_NAME, console scripts,
-completions, runtime/cache paths and guest environment variables stay
+DISPLAY_NAME is the CLI/project name and CONTAINER_NAME is the
+container-side theme name used by the image prompt and MOTD. This is
+presentation only. The palette maps symbolic message.C keys to escaping
+sequences that already exist in message._COLORS, so message._COLOR_RE
+still recognizes them, and apply() writes them into the live message.C
+mapping without replacing it. CANONICAL_PROGRAM_NAME is the existing
+display-name seam; PROGRAM_NAME, console scripts, completions,
+runtime/cache paths and guest environment variables stay
 upstream-compatible.
 """
 
@@ -36,13 +38,15 @@ from proot_distro import constants, message
 
 __all__ = (
     "BANNER",
+    "CONTAINER_NAME",
     "DISPLAY_NAME",
     "PALETTE",
     "apply",
     "print_banner",
 )
 
-DISPLAY_NAME = "NetHunter Distro"
+DISPLAY_NAME = "PRoot-Distro"
+CONTAINER_NAME = "NetHunter Distro"
 
 PALETTE = {
     "BLUE": message._COLORS["MAGENTA"],

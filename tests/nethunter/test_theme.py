@@ -76,24 +76,29 @@ def test_apply_permutes_canonical_colors_in_place():
             assert message._COLORS[key] == original_colors[key]
 
 
+def test_theme_separates_cli_display_name_from_container_name():
+    assert theme.DISPLAY_NAME == "PRoot-Distro"
+    assert theme.CONTAINER_NAME == "NetHunter Distro"
+    assert "CONTAINER_NAME" in theme.__all__
+
+
 def test_help_rendering_uses_applied_display_name(monkeypatch, capsys):
-    original_name = constants.CANONICAL_PROGRAM_NAME
     monkeypatch.setattr(render, "term_width", lambda: 92)
     monkeypatch.setattr(help_mod, "term_width", lambda: 92)
     theme.apply()
+    assert constants.CANONICAL_PROGRAM_NAME == theme.DISPLAY_NAME
     for page_name in ("kill", "install", "login", "run"):
         render.render_page(pages.HELP_PAGES[page_name])
         rendered = capsys.readouterr().err
         assert theme.DISPLAY_NAME in rendered
-        assert original_name not in rendered
+        assert theme.CONTAINER_NAME not in rendered
     help_mod.command_help()
     rendered = capsys.readouterr().err
     assert theme.DISPLAY_NAME in rendered
-    assert f"{original_name} version" not in rendered
+    assert theme.CONTAINER_NAME not in rendered
+    assert f"{theme.DISPLAY_NAME} version" in rendered
     assert f"{theme.DISPLAY_NAME} is a wrapper utility" in rendered
-    assert f"{original_name} is a wrapper utility" not in rendered
     assert f"If you enjoy using {theme.DISPLAY_NAME}," in rendered
-    assert f"If you enjoy using {original_name}," not in rendered
 
 
 def test_apply_leaves_disabled_colors_empty():
@@ -106,6 +111,9 @@ def test_apply_leaves_disabled_colors_empty():
 
 def test_banner_is_original_and_contains_display_name():
     assert theme.DISPLAY_NAME in theme.BANNER
+    assert "[ PRoot-Distro ]" in theme.BANNER
+    assert "proot containers for a pocket-sized lab" in theme.BANNER
+    assert theme.CONTAINER_NAME not in theme.BANNER
     assert "\x1b" not in theme.BANNER
     lowered = theme.BANNER.lower()
     for marker in (
@@ -113,7 +121,6 @@ def test_banner_is_original_and_contains_display_name():
         "nethunter pro",
         "kali linux",
         "termux",
-        "proot-distro",
         "hack the planet",
         "dragon",
     ):
