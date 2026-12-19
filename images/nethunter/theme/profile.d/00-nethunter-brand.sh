@@ -3,14 +3,16 @@
 # Distributed under the GNU General Public License version 3 or later.
 #
 # Sourced from /etc/profile.d by interactive login shells. Keep this file
-# POSIX sh compatible; the display name mirrors nethunter/theme.py.
+# POSIX sh compatible; the prompt uses the container-side theme name from
+# nethunter.theme.CONTAINER_NAME, not the CLI display name DISPLAY_NAME.
 
 case "$-" in
     *i*) ;;
     *) return 0 2>/dev/null || exit 0 ;;
 esac
 
-# Keep the working display name in sync with DISPLAY_NAME in theme.py.
+# Container-side branding from CONTAINER_NAME in theme.py. This is the
+# separate "NetHunter Distro" theme name, not the CLI display name.
 NH_DISPLAY_NAME="NetHunter Distro"
 
 # Colors are opt-out: NO_COLOR, the CLI's PD_FORCE_NO_COLORS switch and

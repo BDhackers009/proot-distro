@@ -1,5 +1,5 @@
 #
-# NetHunter PRoot-Distro - Kali NetHunter extension for Proot-Distro.
+# NetHunter container theme for PRoot-Distro - Kali NetHunter extension.
 #
 # Proot-Distro was created by Sylirre <sylirre@termux.dev> for the Termux
 # project. This package is a derivative work distributed under the terms of
@@ -19,10 +19,11 @@
 # along with this program. If not, see <http://www.gnu.org/licenses/>.
 #
 
-"""Display identity for the NetHunter PRoot-Distro CLI.
+"""NetHunter container theme for PRoot-Distro.
 
-DISPLAY_NAME is the CLI/project name and CONTAINER_NAME is the
-container-side theme name used by the image prompt and MOTD. This is
+DISPLAY_NAME is the CLI/project name (PRoot-Distro) and CONTAINER_NAME
+is the separate container-side theme name (NetHunter Distro) used by the
+image prompt and MOTD, not the CLI display name. This is
 presentation only. The palette maps symbolic message.C keys to escaping
 sequences that already exist in message._COLORS, so message._COLOR_RE
 still recognizes them, and apply() writes them into the live message.C
