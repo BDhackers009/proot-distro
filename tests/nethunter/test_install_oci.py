@@ -538,7 +538,8 @@ def test_workflow_matrix_matches_arches_and_qemu_targets():
 
 def test_workflow_installs_tools_and_builds_oci_tarball():
     text = _read_workflow()
-    assert "proot aria2 qemu-user-static" in text
+    assert "proot aria2 qemu-user\n" in text
+    assert "qemu-user-static" not in text
     assert "python-version: '3.11'" in text
     assert (
         "python -m nethunter.fetch_kali --context images/nethunter/context "
@@ -548,7 +549,8 @@ def test_workflow_installs_tools_and_builds_oci_tarball():
     assert "-f images/nethunter/Dockerfile images/nethunter" in text
     assert '--tag "nethunter:${ARCH}"' in text
     assert '--architecture "${ARCH}"' in text
-    assert "/usr/bin/qemu-${QEMU}-static" in text
+    assert 'emulator=(--emulator "/usr/bin/qemu-${QEMU}")' in text
+    assert "${QEMU}-static" not in text
     assert '-o "nethunter-${ARCH}.oci.tar"' in text
     assert "actions/upload-artifact@" in text
     assert "path: nethunter-${{ matrix.arch }}.oci.tar" in text

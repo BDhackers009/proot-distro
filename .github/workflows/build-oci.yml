@@ -39,7 +39,7 @@ jobs:
         run: |
           set -Eeuo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends proot aria2 qemu-user-static
+          sudo apt-get install -y --no-install-recommends proot aria2 qemu-user
 
       - name: Fetch and verify NetHunter rootfs
         run: |
@@ -54,7 +54,7 @@ jobs:
           set -Eeuo pipefail
           emulator=()
           if [ -n "${QEMU}" ]; then
-            emulator=(--emulator "/usr/bin/qemu-${QEMU}-static")
+            emulator=(--emulator "/usr/bin/qemu-${QEMU}")
           fi
           python proot-distro.py build -f images/nethunter/Dockerfile images/nethunter --tag "nethunter:${ARCH}" --architecture "${ARCH}" "${emulator[@]}" -o "nethunter-${ARCH}.oci.tar"
 
