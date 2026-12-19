@@ -33,7 +33,7 @@ import re
 from proot_distro import dirfd
 from proot_distro.execenv import is_exportable, is_host_exec_var
 from proot_distro.arch import get_device_cpu_arch
-from proot_distro.message import C, log_info
+from proot_distro.message import log_info
 from proot_distro.helpers.docker import (
     ARCH_TO_DOCKER, InvalidReference, apply_layer, manifest_config_digest,
     open_required_layer, parse_reference, pull_image,
@@ -384,15 +384,7 @@ class BuildEngine:
         raw = instr.get("raw", "")
         if len(raw) > 120:
             raw = raw[:117] + "..."
-        parts = raw.split(None, 1)
-        if len(parts) == 2:
-            rendered = f"{C['YELLOW']}{parts[0]}{C['RST']} {parts[1]}"
-        elif parts:
-            rendered = f"{C['YELLOW']}{parts[0]}{C['RST']}"
-        else:
-            rendered = ""
-        log_info(f"Step {self._step_no}/{self._step_total}: "
-                 f"{C['RST']}{rendered}")
+        log_info(f"Step {self._step_no}/{self._step_total}: {raw}")
 
     def log(self, text):
         """Emit *text* via log_info() unless `--quiet` is in effect."""

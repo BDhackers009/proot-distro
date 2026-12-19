@@ -10,10 +10,13 @@ import shlex
 import shutil
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from nethunter import theme
+from proot_distro import message
+from proot_distro.helpers.build_engine import engine as build_engine
 from proot_distro.helpers.dockerfile import parse_dockerfile
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -216,6 +219,23 @@ def test_prompt_script_colors_by_default():
     # Bash prompt strings spell the escape as \033 so readline can measure
     # the \[ \] non-printing spans at display time.
     assert "\\033[" in rendered
+
+
+def test_build_step_banner_has_no_literal_escape_text(monkeypatch, capsys):
+    monkeypatch.setattr(message, "C", message._COLORS)
+    monkeypatch.setattr(message, "_quiet", False)
+    # The engine module binds C at import time, which happens when pytest
+    # captures stderr (non-TTY), so enable its copy as well.
+    monkeypatch.setattr(
+        build_engine, "C", message._COLORS, raising=False,
+    )
+    engine = SimpleNamespace(quiet=False, _step_no=1, _step_total=2)
+
+    build_engine.BuildEngine._announce(engine, {"raw": "FROM scratch"})
+
+    err = capsys.readouterr().err
+    assert "Step 1/2: FROM scratch" in err
+    assert "\\e" not in err
 
 
 def test_prompt_script_respects_no_color_switches():
