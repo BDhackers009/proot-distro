@@ -10,9 +10,50 @@ permissions:
   contents: read
 
 jobs:
+  # The build runs against proot built from termux/proot, the source of the
+  # proot Termux ships, not against the runner's distro package. Ubuntu
+  # 26.04's proot 5.4.0-3 confines nothing unless PROOT_NO_SECCOMP is set,
+  # so it is never installed here. The commit is pinned so that a push to
+  # termux/proot cannot change what this workflow builds.
+  proot:
+    name: Build proot (termux/proot)
+    runs-on: ubuntu-26.04
+    env:
+      PROOT_REPO: https://github.com/termux/proot.git
+      PROOT_COMMIT: 968ae1be84c69a607dbcd43ee514ab04753d60c5
+
+    steps:
+      - name: Install build dependencies
+        run: |
+          set -Eeuo pipefail
+          sudo apt-get update
+          # gcc-multilib: proot embeds a 32-bit loader for i386 guests.
+          sudo apt-get install -yq --no-install-recommends \
+            build-essential gcc-multilib libtalloc-dev
+
+      - name: Build proot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          src="${RUNNER_TEMP}/proot-src"
+          git init -q "${src}"
+          git -C "${src}" fetch -q --depth 1 "${PROOT_REPO}" "${PROOT_COMMIT}"
+          git -C "${src}" checkout -q --detach FETCH_HEAD
+          make -C "${src}/src" -j"$(nproc)" proot
+          install -D -m 0755 "${src}/src/proot" "${RUNNER_TEMP}/proot-bin/proot"
+          "${RUNNER_TEMP}/proot-bin/proot" --version
+
+      - name: Store proot
+        uses: actions/upload-artifact@v7
+        with:
+          name: proot
+          path: ${{ runner.temp }}/proot-bin/proot
+          if-no-files-found: error
+
   build:
     name: Build OCI tarball (${{ matrix.arch }})
-    runs-on: ubuntu-latest
+    needs: proot
+    runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
@@ -39,7 +80,29 @@ jobs:
         run: |
           set -Eeuo pipefail
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends proot aria2 qemu-user
+          sudo apt-get install -y --no-install-recommends aria2 qemu-user libtalloc2
+
+      - name: Retrieve proot
+        uses: actions/download-artifact@v8
+        with:
+          name: proot
+          path: ${{ runner.temp }}/proot/bin
+
+      - name: Install proot on PATH
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # Artifacts do not keep the mode bits.
+          chmod 0755 "${RUNNER_TEMP}/proot/bin/proot"
+          echo "${RUNNER_TEMP}/proot/bin" >> "${GITHUB_PATH}"
+
+      - name: Check proot
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          # The build must find this binary, not a distro proot.
+          test "$(command -v proot)" = "${RUNNER_TEMP}/proot/bin/proot"
+          proot --version
 
       - name: Fetch and verify NetHunter rootfs
         run: |

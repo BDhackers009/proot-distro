@@ -510,6 +510,19 @@ def _read_workflow():
     return WORKFLOW.read_text(encoding="utf-8")
 
 
+def _job_block(name):
+    text = _read_workflow()
+    match = re.search(
+        rf"^  {re.escape(name)}:\n(.*?)(?=^  \S|\Z)",
+        text, re.MULTILINE | re.DOTALL,
+    )
+    assert match is not None, f"job {name!r} not found in workflow"
+    return match.group(0)
+
+
+PROOT_COMMIT = "968ae1be84c69a607dbcd43ee514ab04753d60c5"
+
+
 def test_workflow_triggers_and_permissions():
     text = _read_workflow()
     assert "workflow_dispatch:" in text
@@ -538,7 +551,7 @@ def test_workflow_matrix_matches_arches_and_qemu_targets():
 
 def test_workflow_installs_tools_and_builds_oci_tarball():
     text = _read_workflow()
-    assert "proot aria2 qemu-user\n" in text
+    assert "aria2 qemu-user libtalloc2\n" in text
     assert "qemu-user-static" not in text
     assert "python-version: '3.11'" in text
     assert (
@@ -554,6 +567,61 @@ def test_workflow_installs_tools_and_builds_oci_tarball():
     assert '-o "nethunter-${ARCH}.oci.tar"' in text
     assert "actions/upload-artifact@" in text
     assert "path: nethunter-${{ matrix.arch }}.oci.tar" in text
+
+
+def test_workflow_builds_proot_from_pinned_source_job():
+    text = _read_workflow()
+    proot = _job_block("proot")
+    assert "runs-on: ubuntu-26.04" in proot
+    assert "PROOT_REPO: https://github.com/termux/proot.git" in proot
+    assert f"PROOT_COMMIT: {PROOT_COMMIT}" in proot
+    for package in ("build-essential", "gcc-multilib", "libtalloc-dev"):
+        assert package in proot
+    assert "git init" in proot
+    fetch = [line for line in proot.splitlines() if "fetch" in line]
+    assert fetch, "proot job must fetch the pinned commit"
+    assert any(
+        "--depth 1" in line
+        and '"${PROOT_REPO}"' in line
+        and '"${PROOT_COMMIT}"' in line
+        for line in fetch
+    )
+    assert "--detach FETCH_HEAD" in proot
+    assert re.search(
+        r'make\b[^\n]*\$\{src\}/src[^\n]*-j[^\n]*nproc[^\n]*\bproot\b',
+        proot,
+    )
+    assert "${RUNNER_TEMP}/proot-bin/proot" in proot
+    assert '"${RUNNER_TEMP}/proot-bin/proot" --version' in proot
+    assert "actions/upload-artifact@" in proot
+    assert "name: proot\n" in proot
+    assert "path: ${{ runner.temp }}/proot-bin/proot" in proot
+    assert "if-no-files-found: error" in proot
+    assert text.index("\n  proot:\n") < text.index("\n  build:\n")
+
+
+def test_workflow_build_job_uses_source_built_proot():
+    build = _job_block("build")
+    assert "needs: proot" in build
+    assert "runs-on: ubuntu-26.04" in build
+    assert "runs-on: ubuntu-latest" not in build
+    assert "actions/download-artifact@" in build
+    assert "name: proot\n" in build
+    assert "path: ${{ runner.temp }}/proot/bin" in build
+    assert "chmod 0755" in build
+    assert 'echo "${RUNNER_TEMP}/proot/bin" >> "${GITHUB_PATH}"' in build
+    assert 'test "$(command -v proot)" = "${RUNNER_TEMP}/proot/bin/proot"' in build
+    assert "proot --version" in build
+    assert "libtalloc2" in build
+    assert build.index("Retrieve proot") < build.index("command -v proot")
+
+
+def test_workflow_does_not_install_distro_proot():
+    text = _read_workflow()
+    installs = re.findall(r"apt-get install[^\n]*", text)
+    assert installs
+    for line in installs:
+        assert "proot" not in line
 
 
 def test_workflow_release_job_publishes_tarballs_and_sums():
