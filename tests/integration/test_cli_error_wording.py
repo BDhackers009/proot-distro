@@ -358,9 +358,9 @@ def test_build_install_as_a_name_taken_during_the_build_is_refused_as_install(
         "'--install-as NAME'."
     ))
     for hint in (
-        f"Start shell: {PROGRAM_NAME} login raced\n",
-        f"Reinstall:   {PROGRAM_NAME} reset raced\n",
-        f"Uninstall:   {PROGRAM_NAME} remove raced\n",
+        "Start shell: python proot-distro.py login raced\n",
+        "Reinstall:   python proot-distro.py reset raced\n",
+        "Uninstall:   python proot-distro.py remove raced\n",
     ):
         assert hint in err
     assert "--name" not in err

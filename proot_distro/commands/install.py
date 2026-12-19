@@ -84,11 +84,11 @@ def _print_name_taken(exc: AlreadyExistsFailure) -> None:
     name = getattr(exc, "name", None)
     if name:
         msg(f"{C['CYAN']}Start shell: "
-            f"{C['GREEN']}{PROGRAM_NAME} login {name}{C['RST']}")
+            f"{C['GREEN']}python proot-distro.py login {name}{C['RST']}")
         msg(f"{C['CYAN']}Reinstall:   "
-            f"{C['GREEN']}{PROGRAM_NAME} reset {name}{C['RST']}")
+            f"{C['GREEN']}python proot-distro.py reset {name}{C['RST']}")
         msg(f"{C['CYAN']}Uninstall:   "
-            f"{C['GREEN']}{PROGRAM_NAME} remove {name}{C['RST']}")
+            f"{C['GREEN']}python proot-distro.py remove {name}{C['RST']}")
         msg()
 
 
@@ -97,7 +97,7 @@ def _print_install_summary(name, has_entrypoint) -> None:
     msg()
     shell_label = "Start shell:   " if has_entrypoint else "Start shell:"
     msg(f"{C['CYAN']}{shell_label} "
-        f"{C['GREEN']}{PROGRAM_NAME} login {name}{C['RST']}")
+        f"{C['GREEN']}python proot-distro.py login {name}{C['RST']}")
     if has_entrypoint:
         msg(f"{C['CYAN']}Run entrypoint: "
             f"{C['GREEN']}{PROGRAM_NAME} run {name}{C['RST']}")
