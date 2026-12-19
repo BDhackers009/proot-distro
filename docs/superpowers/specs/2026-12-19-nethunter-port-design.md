@@ -65,7 +65,7 @@ our NetHunter image, and an identity that is clearly our own.
 
 ### Repository
 
-- New checkout `C:\Users\popob\Documents\Default Project\kaliport\nethunter-proot-distro`.
+- New checkout `<repo>` (`<repo-parent>/nethunter-proot-distro`).
 - `upstream` remote points at `termux/proot-distro`; branch from v5.11.0.
 - Old `our-proot-distro` stays as a behavior reference only, read-only.
 - Extensions live in a compact `nethunter/` area; changes to upstream

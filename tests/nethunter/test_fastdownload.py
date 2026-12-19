@@ -20,7 +20,7 @@ WRONG_SHA = "0" * 64
 
 
 def _install_fake_run(monkeypatch, calls, *, payload=PAYLOAD,
-                      returncode=0, error=None):
+                      returncode=0, error=None, sidecar=False):
     """Monkeypatch subprocess.run; write *payload* to the -o target."""
     def fake_run(cmd, **kwargs):
         calls.append({"cmd": list(cmd), "kwargs": dict(kwargs)})
@@ -30,6 +30,10 @@ def _install_fake_run(monkeypatch, calls, *, payload=PAYLOAD,
         out_name = cmd[cmd.index("-o") + 1]
         target = out_name if os.path.isabs(out_name) else os.path.join(
             out_dir, out_name)
+        if sidecar:
+            # aria2c leaves <target>.aria2 when a run is interrupted.
+            with open(target + ".aria2", "wb") as fh:
+                fh.write(b"aria2 control data")
         if returncode == 0:
             with open(target, "wb") as fh:
                 fh.write(payload)
@@ -153,6 +157,37 @@ def test_aria2_nonzero_removes_temp(monkeypatch, tmp_path):
     assert _tmp_files(tmp_path) == []
     assert list(tmp_path.iterdir()) == []
     assert any(kind == "retry" for kind, _ in events)
+
+
+@pytest.mark.parametrize(
+    "returncode, payload, expected",
+    [
+        (0, PAYLOAD, None),
+        (7, b"", fastdownload.Aria2Failure),
+        (0, b"tampered bytes", fastdownload.ChecksumMismatch),
+    ],
+    ids=["success", "nonzero-exit", "checksum-mismatch"],
+)
+def test_download_verified_removes_aria2_sidecar(
+        monkeypatch, tmp_path, returncode, payload, expected):
+    monkeypatch.setattr(message, "is_quiet", lambda: False)
+    calls = []
+    _install_fake_run(monkeypatch, calls, payload=payload,
+                      returncode=returncode, sidecar=True)
+    dest = _dest(tmp_path)
+
+    if expected is None:
+        assert fastdownload.download_verified(
+            URL, dest, PAYLOAD_SHA) == dest
+    else:
+        with pytest.raises(expected):
+            fastdownload.download_verified(URL, dest, PAYLOAD_SHA)
+
+    assert not list(tmp_path.glob("*.aria2"))
+    assert _tmp_files(tmp_path) == []
+    remaining = sorted(p.name for p in tmp_path.iterdir())
+    expected_remaining = [] if expected is not None else ["rootfs.tar.xz"]
+    assert remaining == expected_remaining
 
 
 def test_aria2_missing(monkeypatch, tmp_path):

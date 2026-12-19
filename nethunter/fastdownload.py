@@ -29,8 +29,9 @@ published.
 The download always lands in a mkstemp file next to the destination. aria2c
 overwrites that pre-created file (--allow-overwrite=true), the SHA-256 is
 checked with hashlib, and only a verified file is moved into place with
-os.replace(). Any failure unlinks the temporary file, so a partial or
-tampered download can never be mistaken for a finished one.
+os.replace(). Any failure unlinks the temporary file, and aria2c's
+`<temp>.aria2` control sidecar is unlinked on every exit path, so a partial
+or tampered download can never be mistaken for a finished one.
 """
 
 import hashlib
@@ -77,11 +78,23 @@ def verify_sha256(path: str, expected: str) -> None:
         )
 
 
+def _unlink_quietly(path: str) -> None:
+    try:
+        os.unlink(path)
+    except FileNotFoundError:
+        pass
+
+
 def _aria2_command(aria2c, url, directory, filename, connections, chunk):
     cmd = [
         aria2c,
         "--no-conf",
         "--console-log-level=warn",
+        # Known deviation: aria2c can still follow an HTTPS-to-HTTP redirect
+        # with certificate checks on, and unlike upstream download_file()
+        # this adapter cannot refuse the downgrade. SHA-256 verification
+        # before publish keeps integrity intact, so the gap is recorded
+        # rather than treated as an omission.
         "--check-certificate=true",
         "--allow-overwrite=true",
         f"-x{connections}",
@@ -114,7 +127,8 @@ def download_verified(
     *dest* with os.replace only after the digest matches. Returns *dest*.
     Raises Aria2Failure when aria2c cannot run or exits non-zero, and
     ChecksumMismatch when the downloaded bytes do not match. The temporary
-    file is removed on every failure path.
+    file is removed on every failure path, and aria2c's `<temp>.aria2`
+    control sidecar is removed on every exit path.
     """
     directory = os.path.dirname(dest) or os.curdir
     fd, temp = tempfile.mkstemp(dir=directory, suffix=".tmp")
@@ -146,8 +160,6 @@ def download_verified(
         published = True
         return dest
     finally:
+        _unlink_quietly(temp + ".aria2")
         if not published:
-            try:
-                os.unlink(temp)
-            except FileNotFoundError:
-                pass
+            _unlink_quietly(temp)

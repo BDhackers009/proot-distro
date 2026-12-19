@@ -8,7 +8,7 @@
 
 **Tech Stack:** Python 3.9+ (stdlib only at runtime), pytest, upstream `build`/`install` commands, aria2c, OCI tarball, SSH to Termux for smoke tests.
 
-**Spec:** `C:\Users\popob\Documents\Default Project\kaliport\docs\superpowers\specs\2026-12-19-nethunter-port-design.md`
+**Spec:** `<repo>/docs/superpowers/specs/2026-12-19-nethunter-port-design.md`
 
 ## Global Constraints
 
@@ -44,7 +44,7 @@
 
 Run:
 ```bash
-cd "C:\Users\popob\Documents\Default Project\kaliport"
+cd "<repo-parent>"
 gh repo clone termux/proot-distro nethunter-proot-distro
 cd nethunter-proot-distro
 git checkout v5.11.0
