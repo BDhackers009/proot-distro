@@ -1,0 +1,231 @@
+# Tests for the Kali NetHunter image recipe, its original container theme
+# files and the user instructions: local-only ADD, the old kali.sh setup
+# steps, the theme COPY destinations, and the documented commands.
+#
+# No image build runs here: building the real image is the Task 8 smoke
+# test on the Termux device. These tests parse the Dockerfile with the
+# upstream parser and inspect the files the build consumes.
+
+import shlex
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from nethunter import theme
+from proot_distro.helpers.dockerfile import parse_dockerfile
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+IMAGE_DIR = REPO_ROOT / "images" / "nethunter"
+DOCKERFILE = IMAGE_DIR / "Dockerfile"
+PROMPT_SCRIPT = (
+    IMAGE_DIR / "theme" / "profile.d" / "00-nethunter-brand.sh"
+)
+MOTD = IMAGE_DIR / "theme" / "motd"
+README = REPO_ROOT / "nethunter" / "README.md"
+
+# The fetched, normalized rootfs that fetch_kali writes into this path.
+FETCHED_TARBALL = IMAGE_DIR / "context" / "nethunter-rootfs.tar.xz"
+
+SOURCES_LIST_LINE = (
+    'echo "deb https://kali.download/kali kali-rolling main contrib  '
+    'non-free" > /etc/apt/sources.list'
+)
+
+DOCUMENTED_COMMANDS = (
+    "python -m nethunter.fetch_kali "
+    "--context images/nethunter/context --arch aarch64",
+    "cd images/nethunter && proot-distro build -f Dockerfile . "
+    "--tag nethunter:local --install-as kali",
+    "proot-distro login kali",
+)
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _instructions():
+    _directives, instructions = parse_dockerfile(_read(DOCKERFILE))
+    return instructions
+
+
+def _operands(instr):
+    return shlex.split(instr["value"])
+
+
+def test_dockerfile_starts_with_from_scratch():
+    text = _read(DOCKERFILE)
+    assert text.lstrip("\ufeff").splitlines()[0] == "FROM scratch"
+    instructions = _instructions()
+    assert instructions[0]["name"] == "FROM"
+    assert instructions[0]["value"].strip() == "scratch"
+
+
+def test_recipe_uses_local_tarball_only():
+    instructions = _instructions()
+    local_ops = [
+        instr for instr in instructions
+        if instr["name"] in ("ADD", "COPY")
+    ]
+    assert local_ops
+    for instr in local_ops:
+        assert "://" not in instr["value"]
+        for token in _operands(instr):
+            assert "://" not in token
+            assert not token.startswith("http:")
+            assert not token.startswith("https:")
+
+    adds = [
+        instr for instr in instructions if instr["name"] == "ADD"
+    ]
+    assert len(adds) == 1
+    operands = _operands(adds[0])
+    assert len(operands) == 2
+    source, destination = operands
+    assert destination == "/"
+    # The documented build context is images/nethunter (the Dockerfile's
+    # own directory), while fetch_kali writes the verified tarball to
+    # images/nethunter/context/nethunter-rootfs.tar.xz. The ADD source is
+    # therefore relative to that context.
+    assert source == "context/nethunter-rootfs.tar.xz"
+    assert (IMAGE_DIR / source).resolve() == FETCHED_TARBALL.resolve()
+
+
+def test_recipe_has_configurable_timezone():
+    text = _read(DOCKERFILE)
+    assert "ARG TIMEZONE=UTC" in text
+    assert 'RUN echo "${TIMEZONE}" > /etc/timezone' in text
+
+    instructions = _instructions()
+    arg_index = next(
+        index for index, instr in enumerate(instructions)
+        if instr["name"] == "ARG" and instr["value"] == "TIMEZONE=UTC"
+    )
+    run_index = next(
+        index for index, instr in enumerate(instructions)
+        if instr["name"] == "RUN"
+        and instr["value"] == 'echo "${TIMEZONE}" > /etc/timezone'
+    )
+    assert arg_index < run_index
+
+
+def test_recipe_applies_kali_sh_setup_steps():
+    instructions = _instructions()
+    runs = [
+        instr["value"] for instr in instructions
+        if instr["name"] == "RUN"
+    ]
+    assert any("chsh -s /usr/bin/bash" in run for run in runs)
+    assert any(SOURCES_LIST_LINE in run for run in runs)
+    assert any("rm -rf /usr/bin/kali-motd" in run for run in runs)
+    # The apt entry carries the double space from the old kali.sh line.
+    assert (
+        "deb https://kali.download/kali kali-rolling main contrib  "
+        "non-free"
+    ) in _read(DOCKERFILE)
+
+
+def test_recipe_copies_theme_files():
+    copied = {}
+    for instr in _instructions():
+        if instr["name"] != "COPY":
+            continue
+        operands = _operands(instr)
+        assert len(operands) == 2
+        copied[operands[0]] = operands[1]
+
+    assert copied == {
+        "theme/profile.d/00-nethunter-brand.sh":
+            "/etc/profile.d/00-nethunter-brand.sh",
+        "theme/motd": "/etc/motd",
+    }
+    for source in copied:
+        assert (IMAGE_DIR / source).is_file()
+
+
+def test_readme_documents_build_and_install_commands():
+    text = _read(README)
+    block = "```bash\n" + "\n".join(DOCUMENTED_COMMANDS) + "\n```"
+    assert block in text
+
+
+def test_theme_files_use_display_name_and_original_wording():
+    prompt = _read(PROMPT_SCRIPT)
+    motd = _read(MOTD)
+
+    assert theme.DISPLAY_NAME in prompt
+    assert theme.DISPLAY_NAME in motd
+    for content in (prompt, motd):
+        assert "\x1b" not in content
+        lowered = content.lower()
+        for marker in (
+            "kali nethunter",
+            "nethunter pro",
+            "kali linux",
+            "termux",
+            "hack the planet",
+            "dragon",
+            "offsec",
+        ):
+            assert marker not in lowered
+    assert "proot-distro --help" in motd
+
+
+def test_prompt_script_is_posix_shell_syntax():
+    sh = shutil.which("sh")
+    if sh is None:
+        pytest.skip("no POSIX sh available")
+    result = subprocess.run(
+        [sh, "-n", str(PROMPT_SCRIPT)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def _render_prompt(env_overrides):
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("no bash available")
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "HOME": "/root",
+        "TERM": "xterm-256color",
+    }
+    env.update(env_overrides)
+    result = subprocess.run(
+        [
+            bash, "--noprofile", "--norc", "-i", "-c",
+            'source "$1" >/dev/null 2>&1; printf "%s" "$PS1"',
+            "bash", str(PROMPT_SCRIPT),
+        ],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=20,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def test_prompt_script_colors_by_default():
+    rendered = _render_prompt({})
+    assert theme.DISPLAY_NAME in rendered
+    # Bash prompt strings spell the escape as \033 so readline can measure
+    # the \[ \] non-printing spans at display time.
+    assert "\\033[" in rendered
+
+
+def test_prompt_script_respects_no_color_switches():
+    for variable in ("NO_COLOR", "PD_FORCE_NO_COLORS"):
+        rendered = _render_prompt({variable: "1"})
+        assert theme.DISPLAY_NAME in rendered
+        assert "\x1b[" not in rendered
+        assert "\\033[" not in rendered
+
+    rendered = _render_prompt({"TERM": "dumb"})
+    assert theme.DISPLAY_NAME in rendered
+    assert "\x1b[" not in rendered
+    assert "\\033[" not in rendered
