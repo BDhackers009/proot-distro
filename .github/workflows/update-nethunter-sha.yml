@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Resolve and validate SHA256SUMS
         shell: bash
@@ -81,7 +83,7 @@ jobs:
           trap - EXIT
 
       - name: Open pull request when pins change
-        uses: peter-evans/create-pull-request@v6
+        uses: peter-evans/create-pull-request@v7
         with:
           base: master
           branch: update-nethunter-sha

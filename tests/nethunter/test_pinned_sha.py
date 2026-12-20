@@ -141,10 +141,26 @@ def test_workflow_validates_each_arch_hash_before_writing():
     )
 
 
+def test_workflow_checkout_drops_persisted_credentials():
+    text = _workflow_text()
+
+    checkout = re.search(
+        r"uses:\s*actions/checkout@v7\b.{0,200}?"
+        r"persist-credentials:\s*['\"]?false['\"]?\s*$",
+        text,
+        re.M | re.S,
+    )
+    assert checkout, (
+        "checkout must use @v7 with persist-credentials: false so no "
+        "extraheader conflicts with the pull request action"
+    )
+
+
 def test_workflow_opens_pull_request_against_master():
     text = _workflow_text()
 
-    assert "peter-evans/create-pull-request@v6" in text
+    assert "peter-evans/create-pull-request@v7" in text
+    assert "@v6" not in text
     assert re.search(r"^\s*base:\s*['\"]?master['\"]?\s*$", text, re.M)
 
 
