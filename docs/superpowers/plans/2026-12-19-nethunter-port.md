@@ -332,7 +332,7 @@ Commit with a `chore:` header and a body explaining why live SHA lookup remains 
 - Modify: none
 
 **Interfaces:**
-- Consumes: SSH endpoint `192.168.0.7:8022`, user `u0_a456`, password from environment variable `PDNH_SSH_PASSWORD`; image/container from Task 6.
+- Consumes: test-device SSH endpoint and user supplied through environment variables. No host, username or password is stored in the repository; image/container from Task 6.
 
 - [ ] **Step 1: Write the smoke script**
 
